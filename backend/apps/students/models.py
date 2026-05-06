@@ -1,0 +1,106 @@
+"""Student profile (extended user data)."""
+
+from __future__ import annotations
+
+from django.conf import settings
+from django.db import models
+
+
+class Course(models.Model):
+    code = models.CharField(max_length=20, unique=True)
+    name = models.CharField(max_length=150)
+    description = models.TextField(blank=True)
+    teacher = models.ForeignKey(
+        "teachers.Teacher",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="courses_taught",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("code",)
+
+    def __str__(self) -> str:
+        return f"{self.code} - {self.name}"
+
+
+class Student(models.Model):
+    """Extended profile for a user with role=student."""
+
+    class Season(models.TextChoices):
+        FALL = "FA", "Fall"
+        SPRING = "SP", "Spring"
+        SUMMER = "SU", "Summer"
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="student_profile",
+        limit_choices_to={"role": "student"},
+    )
+    roll_number = models.CharField(max_length=40, unique=True, db_index=True)
+    department = models.CharField(max_length=100, blank=True)
+    program = models.CharField(
+        max_length=20,
+        blank=True,
+        help_text="e.g. BSE, BSCS, BSSE, BBA",
+    )
+    batch_year = models.PositiveSmallIntegerField(null=True, blank=True)
+    season = models.CharField(
+        max_length=2,
+        choices=Season.choices,
+        default=Season.FALL,
+    )
+    semester = models.PositiveSmallIntegerField(null=True, blank=True)
+    address = models.TextField(blank=True)
+    date_of_birth = models.DateField(null=True, blank=True)
+    guardian_name = models.CharField(max_length=150, blank=True)
+    guardian_phone = models.CharField(max_length=20, blank=True)
+    courses = models.ManyToManyField(Course, blank=True, related_name="students")
+    photo = models.ImageField(upload_to="students/photos/", blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("roll_number",)
+
+    def __str__(self) -> str:
+        return f"{self.roll_number} - {self.user.get_full_name() or self.user.email}"
+
+    @property
+    def is_face_enrolled(self) -> bool:
+        return self.user.face_embeddings.exists()
+
+
+def generate_roll_number(
+    season: str,
+    batch_year: int,
+    program: str,
+) -> str:
+    """
+    Generate a university-style roll number.
+
+    Format: `{SEASON}{YY}-{PROGRAM}-{NNN}`
+    Example: `FA22-BSE-001`, `SP24-BSCS-015`.
+
+    Increments the serial automatically based on existing students with
+    the same prefix.
+    """
+    yy = f"{batch_year:04d}"[-2:]
+    prefix = f"{season}{yy}-{program.upper()}-"
+    last = (
+        Student.objects.filter(roll_number__startswith=prefix)
+        .order_by("-roll_number")
+        .first()
+    )
+    next_serial = 1
+    if last is not None:
+        try:
+            next_serial = int(last.roll_number.split("-")[-1]) + 1
+        except (ValueError, IndexError):
+            next_serial = Student.objects.filter(
+                roll_number__startswith=prefix
+            ).count() + 1
+    return f"{prefix}{next_serial:03d}"

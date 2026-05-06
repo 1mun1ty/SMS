@@ -1,0 +1,112 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: 255 255 255;
+  --foreground: 17 24 39;
+  --muted: 243 244 246;
+  --muted-foreground: 107 114 128;
+  --border: 229 231 235;
+  --ring: 59 93 255;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: 9 11 23;
+    --foreground: 237 240 247;
+    --muted: 22 26 46;
+    --muted-foreground: 148 155 180;
+    --border: 32 37 63;
+  }
+}
+
+html,
+body {
+  background-color: rgb(var(--background));
+  color: rgb(var(--foreground));
+}
+
+* {
+  border-color: rgb(var(--border));
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:pointer-events-none disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply btn bg-brand-600 text-white hover:bg-brand-700;
+  }
+  .btn-secondary {
+    @apply btn bg-gray-100 text-gray-900 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700;
+  }
+  .btn-ghost {
+    @apply btn hover:bg-gray-100 dark:hover:bg-gray-800;
+  }
+  .btn-danger {
+    @apply btn bg-red-600 text-white hover:bg-red-700;
+  }
+  .btn-icon {
+    @apply inline-flex h-8 w-8 items-center justify-center rounded-md text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:pointer-events-none disabled:opacity-50 dark:hover:bg-gray-800 dark:hover:text-gray-100;
+  }
+  .input {
+    @apply w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-gray-700 dark:bg-gray-900;
+  }
+  .input-dark {
+    @apply w-full rounded-lg border border-gray-700 bg-gray-900 px-3 py-2 text-sm text-gray-100 placeholder:text-gray-500 outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20;
+  }
+  .card {
+    @apply rounded-xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-800 dark:bg-gray-950;
+  }
+  .label {
+    @apply mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300;
+  }
+}
+
+/* Surveillance / Live View — dark-first tokens */
+:root {
+  --sv-bg: #0a0c10;
+  --sv-panel: #0f1218;
+  --sv-elevated: #161b24;
+  --sv-sidebar: #080a0d;
+  --sv-border: rgba(255, 255, 255, 0.08);
+  --sv-border-active: rgba(255, 255, 255, 0.15);
+  --sv-live: #00e676;
+  --sv-alert: #ff3b3b;
+  --sv-warn: #ffb300;
+  --sv-info: #2979ff;
+  --sv-text: #f0f2f5;
+  --sv-text-secondary: rgba(240, 242, 245, 0.55);
+  --sv-text-muted: rgba(240, 242, 245, 0.35);
+  --sv-chrome-fg: rgba(255, 255, 255, 0.55);
+  --sv-chrome-bg: rgba(255, 255, 255, 0.06);
+}
+
+@keyframes sv-live-dot-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+@keyframes sv-alert-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes sv-ripple {
+  to {
+    transform: scale(2.5);
+    opacity: 0;
+  }
+}
