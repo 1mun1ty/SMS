@@ -17,11 +17,22 @@ $RECYCLE.BIN/
 *.err.log
 *.out.log
 
-# ===== Environment / secrets (keep *.env.example tracked) =====
+# ===== Environment / secrets (templates stay tracked) =====
 .env
 .env.*
 .env.local
 .env.*.local
+!.env.example
+!**/.env.example
+
+# ===== ML weights / caches (downloaded at runtime — do not commit) =====
+backend/ml_models/
+
+# Common weight formats outside ml_models/ (YOLO downloads, etc.)
+*.pt
+*.pth
+*.onnx
+*.pkl
 
 # ===== Python =====
 __pycache__/

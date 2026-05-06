@@ -5,7 +5,7 @@ detection.
 
 - **Frontend:** Next.js 15 (App Router, TypeScript, Tailwind)
 - **Backend:** Django 5 + Django REST Framework (JWT auth)
-- **Database:** PostgreSQL
+- **Database:** SQLite by default (PostgreSQL optional via `.env`)
 - **ML:**
   - **Body detection** — YOLOv8 (`ultralytics`)
   - **Face detection + recognition** — InsightFace `buffalo_l`
@@ -37,7 +37,7 @@ Student-Monitoring-System/
 │   │   ├── monitoring/    Detections + ML pipeline (YOLO + InsightFace)
 │   │   └── reports/       Dashboard + per-student reports
 │   ├── config/         Django project config
-│   ├── ml_models/      (auto-created) downloaded weights
+│   ├── ml_models/      gitignored — downloaded weights at runtime (see below)
 │   ├── requirements.txt
 │   └── manage.py
 ├── frontend/           Next.js 15 App Router
@@ -48,57 +48,87 @@ Student-Monitoring-System/
 └── docs/               Architecture docs
 ```
 
-## Quick start
+## Run locally (end-to-end)
 
-### 1. Clone + prerequisites
+### Prerequisites
 
-You need:
 - **Node.js 20+** and npm
-- **Python 3.11+**
-- **PostgreSQL 14+** (running locally on port 5432 or adjust `.env`)
+- **Python 3.11+** (3.12 recommended for CI parity)
+- **FFmpeg** on PATH if you use **RTSP** cameras (see [Live Surveillance](#live-surveillance--multi-camera))
+- **PostgreSQL** only if you set `DB_ENGINE=postgres` in `backend/.env`
 
-### 2. Backend
+### 1) Backend
+
+From repo root:
 
 ```bash
 cd backend
 
-python -m venv venv
+python -m venv .venv
 # Windows PowerShell
-venv\Scripts\Activate.ps1
+.venv\Scripts\Activate.ps1
 # macOS / Linux
-# source venv/bin/activate
+# source .venv/bin/activate
 
 pip install --upgrade pip
 pip install -r requirements.txt
 
-copy .env.example .env      # edit DB credentials & secret key
+# Face recognition / monitoring ML (YOLO + InsightFace) — optional but needed for analyze/live AI
+pip install -r requirements-ml.txt
 
-# Create PostgreSQL database first:
-#   createdb student_monitoring
-# (or via pgAdmin)
+copy .env.example .env   # Windows — Unix: cp .env.example .env
+# Edit .env: set DJANGO_SECRET_KEY; leave DB_ENGINE=sqlite for zero DB setup,
+# or set DB_ENGINE=postgres and fill DB_* after creating the database.
 
-python manage.py makemigrations accounts students attendance monitoring reports
 python manage.py migrate
 python manage.py createsuperuser
 
 python manage.py runserver 8000
 ```
 
-Backend runs at `http://localhost:8000`.
-Swagger docs: `http://localhost:8000/api/docs/`.
+- **API base:** `http://127.0.0.1:8000/api/v1/`
+- **Swagger:** `http://127.0.0.1:8000/api/docs/` (or `/api/schema/` for OpenAPI JSON)
 
-### 3. Frontend
+### 2) Frontend
 
 ```bash
 cd frontend
-npm install
-copy .env.example .env.local
+npm ci
+copy .env.example .env.local   # Windows — Unix: cp .env.example .env.local
+
 npm run dev
 ```
 
-Frontend runs at `http://localhost:3000`.
+Use **`http://127.0.0.1:3000`** in the browser.  
+For phones/other PCs on your LAN: `npm run dev:lan` and point `NEXT_PUBLIC_API_URL` at your PC’s LAN IP (see `frontend/.env.example`).
 
-### 4. First run checklist
+### Important URLs
+
+| Service | URL |
+|--------|-----|
+| Next.js app | `http://127.0.0.1:3000` |
+| Django API | `http://127.0.0.1:8000/api/v1/` |
+| API docs | `http://127.0.0.1:8000/api/docs/` |
+
+## ML weights (not stored in Git)
+
+Model files (**YOLO `.pt`**, **InsightFace `buffalo_l`**, etc.) are **not committed**. They download into **`backend/ml_models/`** on first use (that folder is gitignored). Expect roughly **~6 MB** for `yolov8n.pt` and **~300+ MB** for `buffalo_l` depending on packaging.
+
+Install **`requirements-ml.txt`** before using enrollment, `analyze-image`, or live AI tiles.
+
+## Troubleshooting
+
+| Issue | What to try |
+|-------|-------------|
+| Frontend cannot reach API (`ECONNREFUSED`) | Use **`127.0.0.1`** instead of `localhost` on Windows (IPv6 vs IPv4). Set `NEXT_PUBLIC_API_URL=http://127.0.0.1:8000` — see `frontend/.env.example`. |
+| RTSP cameras fail / no HLS | Install **FFmpeg** and ensure `ffmpeg` is on **PATH**. |
+| ML endpoints return 503 | Install **`pip install -r backend/requirements-ml.txt`**. Use Python 3.11/3.12 if wheels fail on newer Python. |
+| GitHub push rejected (large file) | Never commit `backend/ml_models/` or `*.pt` / large zips. Use `.gitignore` as in this repo; see `CONTRIBUTING.md` if history already contains large blobs. |
+| LAN / mobile testing | Backend: `python manage.py runserver 0.0.0.0:8000` and add your host to `DJANGO_ALLOWED_HOSTS`. Frontend: `npm run dev:lan` and fix `NEXT_PUBLIC_API_URL` + `CORS_ALLOWED_ORIGINS`. |
+
+Continuous integration (lint, typecheck, build, Django check + migrate) runs on **GitHub Actions** — see `.github/workflows/ci.yml`.
+
+## First run checklist
 
 1. Open `http://localhost:3000/register` and create an **admin** user.
 2. Sign in — you'll be redirected to `/dashboard`.
@@ -197,4 +227,4 @@ camera types do not need FFmpeg.
 
 ## License
 
-For educational use (final year project).
+Released under the [MIT License](LICENSE). Suitable for academic projects (FYP) and further development.

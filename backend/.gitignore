@@ -23,7 +23,8 @@ staticfiles/
 .env.local
 .env.*.local
 
-# ===== ML Models & Data =====
+# ===== ML Models & Data (weights live under ml_models/ — ignored at repo root) =====
+ml_models/
 *.pt
 *.onnx
 *.pkl
