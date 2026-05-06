@@ -1,0 +1,23 @@
+# ===== ML inference dependencies (install AFTER requirements.txt) =====
+# These are large (~1 GB with weights). Install only when you're ready
+# to use the face/body detection endpoints.
+#
+# Run: pip install -r requirements-ml.txt
+#
+# NOTE: on Python 3.13, some ML packages don't yet ship wheels. If install
+# fails, use Python 3.11 or 3.12 for the backend venv.
+
+opencv-python-headless>=4.10.0.84
+ultralytics>=8.3.0
+insightface>=0.7.3
+onnxruntime>=1.18.1
+scikit-learn>=1.5.1
+
+# ===== Optional: async video processing =====
+# celery>=5.4.0
+# redis>=5.0.8
+
+# ===== Optional: WebSocket live streaming =====
+# channels>=4.1.0
+# channels-redis>=4.2.0
+# daphne>=4.1.2

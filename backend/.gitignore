@@ -1,0 +1,37 @@
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+.venv/
+*.egg-info/
+dist/
+build/
+
+# ===== Django =====
+*.log
+db.sqlite3
+db.sqlite3-journal
+media/
+staticfiles/
+
+# ===== Env =====
+.env
+.env.local
+.env.*.local
+
+# ===== ML Models & Data =====
+*.pt
+*.onnx
+*.pkl
+models/weights/
+media/uploads/
+
+# ===== IDE =====
+.vscode/
+.idea/
+*.swp
+.DS_Store
