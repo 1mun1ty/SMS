@@ -4,7 +4,7 @@ on: [push, pull_request]
 
 jobs:
   frontend:
-    name: Frontend (lint, typecheck, build)
+    name: Frontend (lint + build)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -25,9 +25,8 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Typecheck
-        run: npm run typecheck
-
+      # `next build` runs TypeScript checking and generates `.next/types/*`.
+      # Standalone `tsc --noEmit` can fail on a fresh clone before that exists.
       - name: Build
         run: npm run build
         env:

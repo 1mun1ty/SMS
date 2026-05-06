@@ -9,8 +9,10 @@ From repo root:
 ```bash
 npm ci
 npm run lint
-npm run typecheck
 npm run build
+
+# Optional strict check (same as CI TypeScript pass inside `next build`):
+# npm run typecheck   # may require running `npm run build` once first so `.next/types` exists
 ```
 
 **Backend** (`backend/`):

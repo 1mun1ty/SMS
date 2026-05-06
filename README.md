@@ -126,7 +126,7 @@ Install **`requirements-ml.txt`** before using enrollment, `analyze-image`, or l
 | GitHub push rejected (large file) | Never commit `backend/ml_models/` or `*.pt` / large zips. Use `.gitignore` as in this repo; see `CONTRIBUTING.md` if history already contains large blobs. |
 | LAN / mobile testing | Backend: `python manage.py runserver 0.0.0.0:8000` and add your host to `DJANGO_ALLOWED_HOSTS`. Frontend: `npm run dev:lan` and fix `NEXT_PUBLIC_API_URL` + `CORS_ALLOWED_ORIGINS`. |
 
-Continuous integration (lint, typecheck, build, Django check + migrate) runs on **GitHub Actions** — see `.github/workflows/ci.yml`.
+Continuous integration (frontend lint + `next build`, backend Django check + migrate) runs on **GitHub Actions** — see `.github/workflows/ci.yml`.
 
 ## First run checklist
 
