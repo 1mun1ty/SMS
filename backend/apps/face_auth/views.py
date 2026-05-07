@@ -59,6 +59,7 @@ class VerifyIdentityView(APIView):
     show their name/dept, and flag whether a face is already enrolled.
     """
 
+    authentication_classes = ()
     permission_classes = (AllowAny,)
 
     def post(self, request):
@@ -89,6 +90,7 @@ class RegisterFaceView(APIView):
     The user is identified by their roll number / employee ID (not password).
     """
 
+    authentication_classes = ()
     permission_classes = (AllowAny,)
 
     def post(self, request):
@@ -170,6 +172,7 @@ class FaceLoginView(APIView):
     On match, issue JWT tokens (same shape as /auth/login/).
     """
 
+    authentication_classes = ()
     permission_classes = (AllowAny,)
 
     def post(self, request):

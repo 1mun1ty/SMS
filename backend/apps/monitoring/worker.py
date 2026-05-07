@@ -41,6 +41,14 @@ MAX_LOOP_HZ = int(os.environ.get("DETECTION_MAX_HZ", "20"))  # cap inference rat
 PERSIST_INTERVAL = 4.0      # seconds between bulk DB persists
 ERROR_BACKOFF = 0.5         # how long to sleep after a frame failure
 
+# Sustained heavy overlap between two *person* boxes (not fight classification).
+CONTACT_IOU_THRESHOLD = float(os.environ.get("CONTACT_IOU_THRESHOLD", "0.22"))
+CONTACT_ALERT_STREAK = max(
+    3,
+    int(os.environ.get("CONTACT_ALERT_STREAK_FRAMES", "14")),
+)
+CONTACT_STREAK_DECAY = max(1, int(os.environ.get("CONTACT_STREAK_DECAY", "2")))
+
 
 @dataclass
 class CachedResult:
@@ -58,6 +66,7 @@ class DetectionWorker(threading.Thread):
         self._lock = threading.Lock()
         self._frame_counter = 0
         self._last_persist = 0.0
+        self._contact_streak = 0
 
     # Public API -------------------------------------------------------
 
@@ -79,6 +88,7 @@ class DetectionWorker(threading.Thread):
         # ML stack isn't installed (the import chain pulls in onnxruntime).
         try:
             from .capture import capture_manager
+            from .ml.contact_heuristic import max_person_pair_iou
             from .ml.pipeline import analyze_frame as run_pipeline
             from .views import (
                 _build_user_directory,
@@ -124,6 +134,8 @@ class DetectionWorker(threading.Thread):
                                 "total_ms": None,
                                 "produced_at_ms": int(time.time() * 1000),
                                 "worker_max_hz": MAX_LOOP_HZ,
+                                "contact_hint": False,
+                                "contact_alert": False,
                             },
                             timestamp=time.time(),
                         )
@@ -158,6 +170,18 @@ class DetectionWorker(threading.Thread):
             payload["total_ms"] = round(total_ms, 1)
             payload["produced_at_ms"] = int(time.time() * 1000)
             payload["worker_max_hz"] = MAX_LOOP_HZ
+
+            max_iou = max_person_pair_iou(result.bodies)
+            contact_hint = max_iou >= CONTACT_IOU_THRESHOLD
+            if contact_hint:
+                self._contact_streak += 1
+            else:
+                self._contact_streak = max(
+                    0,
+                    self._contact_streak - CONTACT_STREAK_DECAY,
+                )
+            payload["contact_hint"] = contact_hint
+            payload["contact_alert"] = self._contact_streak >= CONTACT_ALERT_STREAK
 
             # Throttled DB writes — once every PERSIST_INTERVAL seconds at most.
             if (

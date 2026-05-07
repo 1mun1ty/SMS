@@ -205,7 +205,7 @@ export default function TeacherDetailPage() {
           await resetFaceMutation.mutateAsync();
         }}
         title="Reset face enrollment?"
-        description="This deletes all face embeddings for this teacher. They'll need to re-enroll via the face registration page using their employee ID."
+        description="This removes stored face enrollment for this teacher. They'll need to register again via the face registration page using their employee ID."
         confirmLabel="Reset face"
       />
     </div>

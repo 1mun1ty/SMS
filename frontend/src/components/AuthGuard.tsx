@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import axios from "axios";
 import { api, clearTokens, getAccessToken } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";
 import type { User, Role } from "@/lib/types";
@@ -24,14 +25,22 @@ export function AuthGuard({ children, allowedRoles }: Props) {
       router.replace("/login");
       return;
     }
+    const ac = new AbortController();
     api
-      .get<User>("/auth/me/")
+      .get<User>("/auth/me/", { signal: ac.signal })
       .then(({ data }) => setUser(data))
-      .catch(() => {
+      .catch((err: unknown) => {
+        if (
+          axios.isCancel(err) ||
+          (err as { code?: string })?.code === "ERR_CANCELED"
+        ) {
+          return;
+        }
         clearTokens();
         clear();
         router.replace("/login");
       });
+    return () => ac.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

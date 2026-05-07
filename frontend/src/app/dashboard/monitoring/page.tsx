@@ -1224,7 +1224,7 @@ function DetailsDrawer({
 
           <div className="mt-8 flex items-center justify-center gap-2 rounded-[4px] border border-[rgba(255,255,255,0.08)] bg-[#0F1218] py-3 text-[12px] text-[rgba(240,242,245,0.35)]">
             <ScanFace className="h-4 w-4 shrink-0 text-[#2979FF]" />
-            ArcFace 512-d face recognition
+            Face recognition enabled
           </div>
         </div>
       </aside>

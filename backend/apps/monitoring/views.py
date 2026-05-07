@@ -14,6 +14,7 @@ from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import AllowAny
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
@@ -32,6 +33,7 @@ from .models import (
 )
 from .serializers import (
     AnalyzeImageSerializer,
+    LandingPreviewAnalyzeSerializer,
     CameraSerializer,
     DetectionSerializer,
     MonitoringSessionSerializer,
@@ -418,6 +420,8 @@ class CameraViewSet(viewsets.ModelViewSet):
                     "frame_height": 0,
                     "warming_up": True,
                     "error": None,
+                    "contact_hint": False,
+                    "contact_alert": False,
                 }
             )
 
@@ -693,6 +697,54 @@ class UnknownIncidentViewSet(viewsets.ReadOnlyModelViewSet):
             pass
 
         return Response(UnknownIncidentSerializer(inc, context={"request": request}).data)
+
+
+class LandingPreviewAnalyzeView(APIView):
+    """
+    Public POST image → face boxes from the same ML pipeline as monitoring.
+    No auth, no DB persistence, recognition matching disabled (detection only).
+    Rate-limited via ScopedRateThrottle.
+    """
+
+    permission_classes = (AllowAny,)
+    authentication_classes = ()
+    parser_classes = (MultiPartParser, FormParser)
+    throttle_classes = (ScopedRateThrottle,)
+    throttle_scope = "landing_preview_analyze"
+
+    def post(self, request):
+        try:
+            import cv2
+            from .ml.pipeline import analyze_frame
+        except ImportError:
+            return Response(
+                {
+                    "detail": "ML dependencies not installed. Run: "
+                    "pip install -r requirements-ml.txt"
+                },
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        serializer = LandingPreviewAnalyzeSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        image_file = serializer.validated_data["image"]
+
+        file_bytes = np.asarray(bytearray(image_file.read()), dtype=np.uint8)
+        image = cv2.imdecode(file_bytes, cv2.IMREAD_COLOR)
+        if image is None:
+            return Response(
+                {"detail": "Could not decode image."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        h, w = image.shape[:2]
+        result = analyze_frame(image, match_faces=False)
+        payload = result.to_dict(user_directory={})
+        payload["session_id"] = None
+        payload["camera_id"] = None
+        payload["frame_width"] = int(w)
+        payload["frame_height"] = int(h)
+        return Response(payload)
 
 
 class AnalyzeImageView(APIView):

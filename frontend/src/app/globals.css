@@ -2,6 +2,287 @@
 @tailwind components;
 @tailwind utilities;
 
+/* SMS wordmark — NYDRAX-tinted (purple → pink → warmth), dark-nav friendly */
+.sms-logo-static {
+  background-image: linear-gradient(
+    126deg,
+    #f8fafc 0%,
+    #ede9fe 32%,
+    #fbcfe8 54%,
+    #fdba74 76%,
+    #f1f5f9 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Logo entrance — short staggered fade-up */
+.sms-logo-reveal {
+  opacity: 0;
+  animation: sms-logo-reveal 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.sms-logo-reveal-delay-0 {
+  animation-delay: 0ms;
+}
+
+.sms-logo-reveal-delay-1 {
+  animation-delay: 55ms;
+}
+
+.sms-logo-reveal-delay-2 {
+  animation-delay: 110ms;
+}
+
+@keyframes sms-logo-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sms-logo-reveal {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+
+  .sms-fab-idle {
+    animation: none !important;
+  }
+}
+
+/* Portal — gradient FAB (“Add password”) subtle idle glow */
+@keyframes sms-fab-idle-glow {
+  0%,
+  100% {
+    box-shadow:
+      0 12px 44px rgba(74, 20, 140, 0.42),
+      0 4px 14px rgba(216, 27, 96, 0.28);
+  }
+  50% {
+    box-shadow:
+      0 16px 52px rgba(74, 20, 140, 0.55),
+      0 8px 22px rgba(216, 27, 96, 0.38);
+  }
+}
+
+.sms-fab-idle {
+  animation: sms-fab-idle-glow 3.2s ease-in-out infinite;
+}
+
+/* Hero live preview — lightweight motion (respects reduced-motion below) */
+.hero-live-dot {
+  animation: hero-live-dot-pulse 1.45s ease-in-out infinite;
+}
+
+.hero-live-micro-dot {
+  animation: hero-live-dot-pulse 1s ease-in-out infinite;
+}
+
+.hero-live-badge {
+  animation: hero-live-badge-float 3s ease-in-out infinite;
+}
+
+@keyframes hero-live-dot-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.55;
+    transform: scale(0.92);
+  }
+}
+
+@keyframes hero-live-badge-float {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(52, 211, 153, 0);
+  }
+  50% {
+    box-shadow: 0 0 18px -4px rgba(52, 211, 153, 0.35);
+  }
+}
+
+.hero-live-shimmer {
+  background: linear-gradient(
+    118deg,
+    transparent 35%,
+    rgba(255, 255, 255, 0.07) 50%,
+    transparent 65%
+  );
+  background-size: 240% 100%;
+  animation: hero-live-shimmer 4.5s ease-in-out infinite;
+}
+
+@keyframes hero-live-shimmer {
+  0% {
+    background-position: 120% 0;
+  }
+  100% {
+    background-position: -120% 0;
+  }
+}
+
+.hero-live-scan-bar {
+  animation: hero-live-scan 3.8s linear infinite;
+}
+
+@keyframes hero-live-scan {
+  0% {
+    transform: translateX(-72%);
+  }
+  100% {
+    transform: translateX(248%);
+  }
+}
+
+.hero-live-detect {
+  animation: hero-live-detect 2.6s ease-in-out infinite;
+}
+
+.hero-live-detect--a {
+  top: 14%;
+  left: 10%;
+  width: 30%;
+  height: 44%;
+}
+
+.hero-live-detect--b {
+  top: 52%;
+  left: 48%;
+  width: 26%;
+  height: 28%;
+  animation: hero-live-detect-violet 2.6s ease-in-out infinite;
+  animation-delay: 0.45s;
+}
+
+.hero-live-detect--c {
+  top: 28%;
+  left: 58%;
+  width: 14%;
+  height: 18%;
+  animation: hero-live-detect-sky 2.6s ease-in-out infinite;
+  animation-delay: 0.85s;
+}
+
+@keyframes hero-live-detect {
+  0%,
+  100% {
+    opacity: 0.28;
+    box-shadow: 0 0 0 0 rgba(52, 211, 153, 0);
+  }
+  50% {
+    opacity: 0.92;
+    box-shadow: 0 0 14px -2px rgba(52, 211, 153, 0.35);
+  }
+}
+
+@keyframes hero-live-detect-violet {
+  0%,
+  100% {
+    opacity: 0.22;
+    box-shadow: 0 0 0 0 rgba(167, 139, 250, 0);
+  }
+  50% {
+    opacity: 0.88;
+    box-shadow: 0 0 12px -2px rgba(167, 139, 250, 0.35);
+  }
+}
+
+@keyframes hero-live-detect-sky {
+  0%,
+  100% {
+    opacity: 0.2;
+    box-shadow: 0 0 0 0 rgba(56, 189, 248, 0);
+  }
+  50% {
+    opacity: 0.82;
+    box-shadow: 0 0 12px -2px rgba(56, 189, 248, 0.28);
+  }
+}
+
+.hero-live-fps-label {
+  animation: hero-live-fps 2.2s ease-in-out infinite;
+}
+
+@keyframes hero-live-fps {
+  0%,
+  100% {
+    opacity: 1;
+    color: rgb(167 243 208);
+  }
+  50% {
+    opacity: 0.65;
+    color: rgb(110 231 183);
+  }
+}
+
+.hero-live-stat {
+  animation: hero-live-stat-rise 4s ease-in-out infinite;
+}
+
+@keyframes hero-live-stat-rise {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-1px);
+  }
+}
+
+.hero-live-chip {
+  animation: hero-live-chip 3.2s ease-in-out infinite;
+}
+
+.hero-live-chip:nth-child(2) {
+  animation-delay: 0.35s;
+}
+
+.hero-live-chip:nth-child(3) {
+  animation-delay: 0.65s;
+}
+
+@keyframes hero-live-chip {
+  0%,
+  100% {
+    background-color: rgba(255, 255, 255, 0.06);
+  }
+  50% {
+    background-color: rgba(255, 255, 255, 0.1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-live-dot,
+  .hero-live-micro-dot,
+  .hero-live-badge,
+  .hero-live-shimmer,
+  .hero-live-scan-bar,
+  .hero-live-detect,
+  .hero-live-fps-label,
+  .hero-live-stat,
+  .hero-live-chip {
+    animation: none !important;
+  }
+
+  .hero-live-detect,
+  .hero-live-detect--b,
+  .hero-live-detect--c {
+    opacity: 0.55;
+    box-shadow: none;
+  }
+}
+
 :root {
   --background: 255 255 255;
   --foreground: 17 24 39;
@@ -25,6 +306,60 @@ html,
 body {
   background-color: rgb(var(--background));
   color: rgb(var(--foreground));
+}
+
+/* Landing — dark full-viewport wash (sections sit on glass panels above this) */
+.landing-page-bg {
+  background-color: #06060a;
+  background-image:
+    radial-gradient(
+      ellipse 115% 52% at 50% -14%,
+      rgba(74, 20, 140, 0.42),
+      transparent 50%
+    ),
+    radial-gradient(
+      ellipse 80% 46% at 100% 26%,
+      rgba(216, 27, 96, 0.18),
+      transparent 46%
+    ),
+    radial-gradient(
+      ellipse 72% 40% at -6% 68%,
+      rgba(255, 112, 67, 0.12),
+      transparent 44%
+    ),
+    radial-gradient(
+      ellipse 85% 55% at 52% 102%,
+      rgba(33, 150, 243, 0.09),
+      transparent 42%
+    ),
+    linear-gradient(
+      168deg,
+      #050508 0%,
+      #0a0812 22%,
+      #100b14 52%,
+      #070810 100%
+    );
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+}
+
+/* Anchor links: sticky nav (~52–56px) must not cover section headings */
+main.landing-page-bg section[id],
+main.landing-page-bg footer[id] {
+  scroll-margin-top: 5.25rem;
+}
+
+@media (min-width: 640px) {
+  main.landing-page-bg section[id],
+  main.landing-page-bg footer[id] {
+    scroll-margin-top: 5.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:has(main.landing-page-bg) {
+    scroll-behavior: smooth;
+  }
 }
 
 * {

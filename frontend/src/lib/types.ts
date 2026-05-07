@@ -11,6 +11,8 @@ export interface User {
   avatar: string | null;
   is_active: boolean;
   date_joined: string;
+  /** Student/teacher chose alternate login password in portal (not admin-only secret). */
+  portal_password_configured?: boolean;
 }
 
 export interface Course {
@@ -173,6 +175,13 @@ export interface AnalyzeImageResponse {
   /** True on first /analyze-frame/ polls before the background worker has a frame. */
   warming_up?: boolean;
   error?: string | null;
+  /** Single frame: heavy overlap between two person boxes (worker only). */
+  contact_hint?: boolean;
+  /**
+   * Worker only: sustained heavy overlap across consecutive frames — possible
+   * physical contact; **not** a fight classifier. Tune via env on the server.
+   */
+  contact_alert?: boolean;
 }
 
 export interface DashboardStats {

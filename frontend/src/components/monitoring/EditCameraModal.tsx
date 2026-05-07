@@ -249,7 +249,7 @@ export function EditCameraModal({ open, camera, onClose, onUpdated }: Props) {
               />
               <Toggle
                 label="AI detection"
-                hint="Run YOLO + face recognition"
+                hint="Detect people and faces on this stream"
                 checked={detectionEnabled}
                 onChange={setDetectionEnabled}
               />

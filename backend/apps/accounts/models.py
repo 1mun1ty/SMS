@@ -2,8 +2,20 @@
 
 from __future__ import annotations
 
+import re
+import unicodedata
+
 from django.contrib.auth.models import AbstractUser
 from django.db import models
+
+
+def normalize_login_email(value: str) -> str:
+    """Strip edges, remove zero-width chars, NFC-normalize (avoids ‘same-looking’ mismatch)."""
+    if not value:
+        return ""
+    e = value.strip()
+    e = re.sub(r"[\u200b-\u200d\ufeff]", "", e)
+    return unicodedata.normalize("NFC", e)
 
 
 class Role(models.TextChoices):
@@ -25,12 +37,19 @@ class User(AbstractUser):
     avatar = models.ImageField(upload_to="avatars/", blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    #: Student/teacher has chosen their own alternate password via portal (vs admin-generated secret).
+    portal_password_configured = models.BooleanField(default=False)
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["username"]
 
     class Meta:
         ordering = ("-created_at",)
+
+    def save(self, *args, **kwargs) -> None:
+        if self.email:
+            self.email = normalize_login_email(self.email)
+        super().save(*args, **kwargs)
 
     def __str__(self) -> str:
         return f"{self.email} ({self.role})"

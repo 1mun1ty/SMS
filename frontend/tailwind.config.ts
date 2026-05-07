@@ -21,6 +21,16 @@ const config: Config = {
           800: "#1d2a8a",
           900: "#17216b",
         },
+        nydrax: {
+          purple: "#4A148C",
+          pink: "#D81B60",
+          orange: "#FF7043",
+          canvas: "#F7F8FC",
+          ink: "#212121",
+          success: "#4CAF50",
+          warning: "#FFC107",
+          info: "#2196F3",
+        },
       },
       fontFamily: {
         sans: ["var(--font-inter)", "system-ui", "sans-serif"],

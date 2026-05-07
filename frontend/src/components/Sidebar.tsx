@@ -14,16 +14,19 @@ import {
 import { cn } from "@/lib/utils";
 import { clearTokens } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";
+import { openBackupPasswordModal } from "@/components/portal/openBackupPasswordModal";
 
 type NavItem = {
   href: string;
   label: string;
   icon: typeof LayoutDashboard;
   adminOnly?: boolean;
+  /** If true, only exact pathname matches (avoids /portal matching /portal/my-attendance). */
+  matchExact?: boolean;
 };
 
 const adminNav: NavItem[] = [
-  { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
+  { href: "/dashboard", label: "Overview", icon: LayoutDashboard, matchExact: true },
   { href: "/dashboard/students", label: "Students", icon: Users },
   { href: "/dashboard/teachers", label: "Teachers", icon: GraduationCap, adminOnly: true },
   { href: "/dashboard/monitoring", label: "Live Monitor", icon: Camera },
@@ -32,14 +35,15 @@ const adminNav: NavItem[] = [
 ];
 
 const teacherNav: NavItem[] = [
-  { href: "/portal", label: "Overview", icon: LayoutDashboard },
+  { href: "/portal", label: "Overview", icon: LayoutDashboard, matchExact: true },
   { href: "/portal/monitoring", label: "Live Monitor", icon: Camera },
   { href: "/portal/attendance", label: "Attendance", icon: ClipboardList },
   { href: "/portal/reports", label: "Reports", icon: FileText },
 ];
 
 const studentNav: NavItem[] = [
-  { href: "/portal", label: "My Attendance", icon: LayoutDashboard },
+  { href: "/portal", label: "Home", icon: LayoutDashboard, matchExact: true },
+  { href: "/portal/my-attendance", label: "My attendance", icon: ClipboardList },
 ];
 
 export function Sidebar() {
@@ -72,8 +76,10 @@ export function Sidebar() {
       </div>
 
       <nav className="flex-1 space-y-1 p-3">
-        {nav.map(({ href, label, icon: Icon }) => {
-          const active = pathname === href || pathname.startsWith(href + "/");
+        {nav.map(({ href, label, icon: Icon, matchExact }) => {
+          const active = matchExact
+            ? pathname === href
+            : pathname === href || pathname.startsWith(href + "/");
           return (
             <Link
               key={href}
@@ -99,6 +105,16 @@ export function Sidebar() {
           <div className="mt-1 inline-block rounded-full bg-brand-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-brand-700 dark:bg-brand-950 dark:text-brand-200">
             {user?.role}
           </div>
+          {(user?.role === "student" || user?.role === "teacher") &&
+            user.portal_password_configured === true && (
+              <button
+                type="button"
+                onClick={() => openBackupPasswordModal()}
+                className="mt-2 w-full rounded-lg border border-gray-200 bg-gray-50 px-2 py-1.5 text-left text-[11px] font-medium text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800"
+              >
+                Change backup password
+              </button>
+            )}
         </div>
         <button
           onClick={logout}

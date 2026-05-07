@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, clearTokens } from "@/lib/api";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -30,6 +30,7 @@ export default function RegisterPage() {
     setLoading(true);
     try {
       await api.post("/auth/register/", form);
+      clearTokens();
       toast.success("Account created. Please sign in.");
       router.push("/login");
     } catch (err) {

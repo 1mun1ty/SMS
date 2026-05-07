@@ -156,6 +156,10 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": (
         "rest_framework.permissions.IsAuthenticated",
     ),
+    "DEFAULT_THROTTLE_RATES": {
+        # Anonymous landing-page preview (ScopedRateThrottle scope name).
+        "landing_preview_analyze": env("LANDING_PREVIEW_THROTTLE", default="90/min"),
+    },
     "DEFAULT_FILTER_BACKENDS": (
         "django_filters.rest_framework.DjangoFilterBackend",
         "rest_framework.filters.SearchFilter",

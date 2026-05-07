@@ -154,6 +154,8 @@ export function CameraTile({
   const [reconnectBust, setReconnectBust] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
   const [clockStr, setClockStr] = useState("");
+  /** Worker-backed streams: sustained person-box overlap (not violence detection). */
+  const [contactAlert, setContactAlert] = useState(false);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -198,6 +200,10 @@ export function CameraTile({
   const isMjpeg = camera.source_type === "mjpeg";
   const isSnapshot = camera.source_type === "snapshot";
   const isRtsp = camera.source_type === "rtsp";
+
+  useEffect(() => {
+    if (stopped || status !== "live") setContactAlert(false);
+  }, [stopped, status]);
 
   // Phone / NVR streams: heavier overlay smoothing; webcam keeps snappier tuning.
   useEffect(() => {
@@ -543,6 +549,7 @@ export function CameraTile({
     if (status !== "live") return;
     busyRef.current = true;
     setAnalyzing(true);
+    setContactAlert(false);
     const t0 = performance.now();
     try {
       let result: AnalyzeImageResponse;
@@ -688,6 +695,8 @@ export function CameraTile({
         naturalHeight,
         latencyMs,
       });
+
+      setContactAlert(Boolean(result.contact_alert));
 
       // Unknown-only: capture a higher-quality snapshot and persist a report.
       // Throttled per-tile to avoid spamming.
@@ -1056,6 +1065,17 @@ export function CameraTile({
                     </span>
                   </div>
                 )}
+                {status === "live" && !stopped && contactAlert ? (
+                  <div
+                    className="flex max-w-[min(200px,42vw)] items-center gap-1 rounded-full bg-[rgba(255,152,0,0.22)] px-2 py-0.5 ring-1 ring-[rgba(255,183,77,0.45)]"
+                    title="Heavy overlap between two people for several frames — verify on video. This is not automatic fight detection."
+                  >
+                    <AlertTriangle className="h-3 w-3 shrink-0 text-[#FFB74D]" />
+                    <span className="truncate text-[9px] font-bold uppercase tracking-wide text-[#FFE0B2]">
+                      Close contact
+                    </span>
+                  </div>
+                ) : null}
                 <button
                   type="button"
                   title={stopped ? "Start camera" : "Stop camera"}
@@ -1117,12 +1137,21 @@ export function CameraTile({
           <>
             <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-1 bg-gradient-to-b from-black/70 to-transparent p-1.5">
               <div className="min-w-0">
-                <div className="flex items-center gap-1.5 text-white">
+                <div className="flex flex-wrap items-center gap-1.5 text-white">
                   <StatusDot status={status} analyzing={analyzing} stopped={stopped} />
                   <span className="truncate text-[11px] font-semibold uppercase tracking-wide">
                     {camera.name}
                   </span>
                   <SourceBadge type={camera.source_type} />
+                  {contactAlert && status === "live" && !stopped ? (
+                    <span
+                      className="inline-flex items-center gap-0.5 rounded bg-amber-500/25 px-1 py-0.5 text-[8px] font-bold uppercase tracking-wide text-amber-100 ring-1 ring-amber-400/40"
+                      title="Heavy overlap between two people for several frames — verify on video. Not automatic fight detection."
+                    >
+                      <AlertTriangle className="h-2.5 w-2.5" />
+                      Contact
+                    </span>
+                  ) : null}
                 </div>
                 {camera.location && (
                   <div className="mt-0.5 hidden items-center gap-1 text-[10px] text-white/70 sm:flex">

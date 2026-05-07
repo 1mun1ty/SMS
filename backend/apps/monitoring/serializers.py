@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from django.core.validators import FileExtensionValidator
 from rest_framework import serializers
 
 from .models import Camera, CameraSourceType, Detection, MonitoringSession, UnknownIncident
@@ -116,6 +117,24 @@ class DetectionSerializer(serializers.ModelSerializer):
             "snapshot",
         )
         read_only_fields = ("id", "timestamp")
+
+
+class LandingPreviewAnalyzeSerializer(serializers.Serializer):
+    """Public landing hero: single image, detection only (no persistence)."""
+
+    image = serializers.ImageField(
+        validators=[
+            FileExtensionValidator(
+                allowed_extensions=("jpg", "jpeg", "png", "webp", "gif"),
+            ),
+        ],
+    )
+
+    def validate_image(self, value):
+        limit = 8 * 1024 * 1024
+        if value.size > limit:
+            raise serializers.ValidationError("Image too large (max 8 MB).")
+        return value
 
 
 class AnalyzeImageSerializer(serializers.Serializer):

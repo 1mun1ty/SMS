@@ -154,6 +154,26 @@ export async function analyzeWebcamFrame(
   return data;
 }
 
+/** First CPU inference loads YOLO + face weights — can exceed 60s on slower machines. */
+const PREVIEW_ANALYZE_TIMEOUT_MS = 180_000;
+
+/** Public landing hero: same ML pipeline, no auth, no persistence (rate-limited). */
+export async function analyzeLandingPreviewFrame(
+  blob: Blob,
+): Promise<AnalyzeImageResponse> {
+  const fd = new FormData();
+  fd.append("image", blob, "preview.jpg");
+  const { data } = await api.post<AnalyzeImageResponse>(
+    "/monitoring/preview-analyze/",
+    fd,
+    {
+      headers: { "Content-Type": "multipart/form-data" },
+      timeout: PREVIEW_ANALYZE_TIMEOUT_MS,
+    },
+  );
+  return data;
+}
+
 /** Helper: build URL for HLS / media — same host as the page when in the browser. */
 export function absoluteMediaUrl(path: string): string {
   if (path.startsWith("http")) return path;

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowLeft, ScanFace, Loader2, CameraOff } from "lucide-react";
+import { ArrowLeft, ScanLine, Loader2, CameraOff } from "lucide-react";
 import { api, setTokens } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";
 import type { User } from "@/lib/types";
@@ -64,9 +64,7 @@ export default function FaceLoginPage() {
         refresh: string;
         user: User;
         match_score: number;
-      }>("/auth/face-login/", fd, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
+      }>("/auth/face-login/", fd);
 
       setTokens(data.access, data.refresh);
       setUser(data.user);
@@ -118,93 +116,97 @@ export default function FaceLoginPage() {
   }, [stop]);
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-3xl flex-col px-6 py-12">
-      <Link
-        href="/"
-        className="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-gray-900"
-      >
-        <ArrowLeft className="h-4 w-4" /> Back to home
-      </Link>
+    <main className="landing-page-bg flex min-h-screen flex-col items-center px-4 py-10 text-slate-100 sm:py-14">
+      <div className="w-full max-w-md">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1.5 text-xs text-slate-400 transition-colors hover:text-slate-100"
+        >
+          <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          Home
+        </Link>
 
-      <div className="mt-8 text-center">
-        <ScanFace className="mx-auto h-12 w-12 text-brand-600" />
-        <h1 className="mt-4 text-3xl font-bold">Sign in with your face</h1>
-        <p className="mt-2 text-gray-600 dark:text-gray-400">
-          Look directly at the camera. The system will match you automatically.
-        </p>
-      </div>
-
-      <div className="mt-10 card">
-        <div className="relative overflow-hidden rounded-xl bg-black aspect-video">
-          <video
-            ref={videoRef}
-            className="absolute inset-0 h-full w-full object-cover"
-            muted
-            playsInline
-          />
-          <canvas ref={canvasRef} className="hidden" />
-
-          {active && (
-            <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
-              <div
-                className={`h-[70%] w-[70%] aspect-square rounded-full border-4 ${
-                  status === "matching"
-                    ? "border-amber-400 animate-pulse"
-                    : "border-white/70 border-dashed"
-                }`}
-              />
-            </div>
-          )}
-
-          {active && (
-            <div className="absolute top-3 left-1/2 -translate-x-1/2 inline-flex items-center gap-2 rounded-full bg-black/60 px-4 py-1.5 text-xs font-medium text-white backdrop-blur">
-              {status === "matching" && (
-                <Loader2 className="h-3 w-3 animate-spin" />
-              )}
-              {status === "matching"
-                ? "Matching…"
-                : `Scanning (attempt ${attempts})`}
-            </div>
-          )}
-
-          {!active && (
-            <div className="absolute inset-0 grid place-items-center text-white/70">
-              <div className="text-center">
-                <CameraOff className="mx-auto h-12 w-12" />
-                <p className="mt-2 text-sm">Camera is off</p>
-              </div>
-            </div>
-          )}
-        </div>
-
-        <div className="mt-5 flex flex-wrap justify-center gap-3">
-          {!active ? (
-            <button onClick={start} className="btn-primary">
-              <ScanFace className="h-4 w-4" /> Start face login
-            </button>
-          ) : (
-            <button onClick={stop} className="btn-secondary">
-              Stop
-            </button>
-          )}
-        </div>
-
-        {active && lastError && attempts > 0 && (
-          <p className="mt-4 text-center text-sm text-gray-500">
-            {lastError}
+        <section className="mt-5 rounded-2xl border border-white/[0.1] bg-gradient-to-br from-nydrax-purple/95 via-[#522089]/95 to-nydrax-pink/95 p-5 shadow-xl">
+          <h1 className="text-center text-lg font-semibold text-white">Face login</h1>
+          <p className="mt-1 text-center text-xs text-white/65">
+            Look at the camera — we match you automatically.
           </p>
-        )}
 
-        <div className="mt-8 border-t pt-6 text-center text-sm text-gray-500">
-          Haven&apos;t registered your face yet?{" "}
-          <Link href="/register-face" className="font-medium text-brand-600 hover:underline">
-            Register face
-          </Link>
-          {" • "}
-          <Link href="/login" className="font-medium text-brand-600 hover:underline">
-            Admin sign in
-          </Link>
-        </div>
+          <div className="relative mt-4 aspect-video overflow-hidden rounded-xl border border-white/15 bg-black/40">
+            <video
+              ref={videoRef}
+              className="absolute inset-0 h-full w-full object-cover"
+              muted
+              playsInline
+            />
+            <canvas ref={canvasRef} className="hidden" />
+
+            {active && (
+              <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                <div
+                  className={`aspect-square h-[68%] w-[68%] rounded-full border-[3px] ${
+                    status === "matching"
+                      ? "animate-pulse border-cyan-300/85"
+                      : "border-dashed border-white/60"
+                  }`}
+                />
+              </div>
+            )}
+
+            {active && (
+              <div className="absolute left-1/2 top-2 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/55 px-3 py-1 text-[11px] font-medium text-white backdrop-blur-sm">
+                {status === "matching" && (
+                  <Loader2 className="h-3 w-3 animate-spin text-cyan-300" aria-hidden />
+                )}
+                {status === "matching" ? "Matching…" : `Attempt ${attempts}`}
+              </div>
+            )}
+
+            {!active && (
+              <div className="absolute inset-0 grid place-items-center bg-black/45 text-white/70">
+                <div className="text-center">
+                  <CameraOff className="mx-auto h-8 w-8 opacity-75" aria-hidden />
+                  <p className="mt-2 text-xs">Camera off</p>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="mt-4 flex justify-center">
+            {!active ? (
+              <button
+                type="button"
+                onClick={start}
+                className="inline-flex items-center gap-2 rounded-lg border border-white/20 bg-white px-4 py-2 text-xs font-semibold text-nydrax-ink shadow-sm transition-colors hover:bg-white/95"
+              >
+                <ScanLine className="h-3.5 w-3.5 text-cyan-500" aria-hidden />
+                Start
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={stop}
+                className="rounded-lg border border-white/20 bg-white/10 px-4 py-2 text-xs font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/15"
+              >
+                Stop
+              </button>
+            )}
+          </div>
+
+          {active && lastError && attempts > 0 && (
+            <p className="mt-3 text-center text-xs text-rose-200/95">{lastError}</p>
+          )}
+
+          <p className="mt-5 border-t border-white/10 pt-4 text-center text-[11px] text-white/50">
+            <Link href="/register-face" className="font-medium text-white/80 hover:underline">
+              Register face
+            </Link>
+            <span className="mx-2 text-white/25">·</span>
+            <Link href="/login" className="font-medium text-white/80 hover:underline">
+              Password login
+            </Link>
+          </p>
+        </section>
       </div>
     </main>
   );

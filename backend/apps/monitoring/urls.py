@@ -4,6 +4,7 @@ from django.urls import path
 
 from .views import (
     AnalyzeImageView,
+    LandingPreviewAnalyzeView,
     CameraViewSet,
     DetectionViewSet,
     MonitoringSessionViewSet,
@@ -18,4 +19,9 @@ router.register("unknown-incidents", UnknownIncidentViewSet, basename="unknown-i
 
 urlpatterns = router.urls + [
     path("analyze-image/", AnalyzeImageView.as_view(), name="analyze-image"),
+    path(
+        "preview-analyze/",
+        LandingPreviewAnalyzeView.as_view(),
+        name="preview-analyze",
+    ),
 ]

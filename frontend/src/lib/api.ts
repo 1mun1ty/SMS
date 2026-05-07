@@ -1,4 +1,8 @@
-import axios, { AxiosError, type AxiosRequestConfig } from "axios";
+import axios, {
+  AxiosError,
+  type AxiosRequestConfig,
+  type InternalAxiosRequestConfig,
+} from "axios";
 
 /**
  * Django origin for server-side requests (SSR) and tooling.
@@ -21,9 +25,13 @@ function axiosApiBaseURL(): string {
   return BROWSER_API_PREFIX;
 }
 
+/**
+ * Do not set a default Content-Type: application/json — axios would treat every
+ * FormData upload as JSON (see defaults.transformRequest) and break multipart
+ * endpoints (preview-analyze, analyze-image, face-login, etc.).
+ */
 export const api = axios.create({
   baseURL: axiosApiBaseURL(),
-  headers: { "Content-Type": "application/json" },
 });
 
 const ACCESS_TOKEN_KEY = "sms_access_token";
@@ -51,7 +59,70 @@ export function clearTokens() {
   localStorage.removeItem(REFRESH_TOKEN_KEY);
 }
 
-api.interceptors.request.use((config) => {
+function combinedRequestPath(cfg: InternalAxiosRequestConfig): string {
+  let url = cfg.url ?? "";
+  const base = cfg.baseURL ?? "";
+  if (/^https?:\/\//i.test(url)) {
+    try {
+      const u = new URL(url);
+      return `${u.pathname}${u.search}`.toLowerCase();
+    } catch {
+      return url.toLowerCase();
+    }
+  }
+  const pathPart = url.startsWith("/") || url === "" ? url : `/${url}`;
+  const baseNorm = base.replace(/\/+$/, "");
+  return `${baseNorm}${pathPart}`.toLowerCase();
+}
+
+function stripAuthorizationHeaders(
+  headers: InternalAxiosRequestConfig["headers"],
+) {
+  if (!headers) return;
+  try {
+    const h = headers as { delete?: (key: string) => void };
+    if (typeof h.delete === "function") {
+      h.delete("Authorization");
+      h.delete("authorization");
+      return;
+    }
+  } catch {
+    /* ignore */
+  }
+  const plain = headers as Record<string, unknown>;
+  delete plain.Authorization;
+  delete plain.authorization;
+}
+
+function isPublicAuthRequest(cfg: InternalAxiosRequestConfig): boolean {
+  const path = combinedRequestPath(cfg);
+  const markers = [
+    "/auth/login",
+    "/auth/register",
+    "/auth/refresh",
+    "/auth/face-login",
+    "/auth/verify-identity",
+    "/auth/register-face",
+    "/monitoring/preview-analyze",
+  ];
+  return markers.some((m) => path.includes(m));
+}
+
+function isPublicAuthUrlLoose(url?: string): boolean {
+  if (!url) return false;
+  const u = url.toLowerCase();
+  return (
+    u.includes("auth/login") ||
+    u.includes("auth/register") ||
+    u.includes("auth/refresh") ||
+    u.includes("auth/face-login") ||
+    u.includes("auth/verify-identity") ||
+    u.includes("auth/register-face") ||
+    u.includes("monitoring/preview-analyze")
+  );
+}
+
+api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   // Next dev server issues a 308 redirect for `/api/backend/.../` → `/api/backend/...`
   // on POST. Browsers don't reliably follow 308 for XHR/axios, so normalize to
   // no-trailing-slash in the browser and rely on the rewrite destination to
@@ -61,9 +132,14 @@ api.interceptors.request.use((config) => {
     const normalizedPath = path.length > 1 ? path.replace(/\/+$/, "") : path;
     config.url = qs ? `${normalizedPath}?${qs}` : normalizedPath;
   }
-  const token = getAccessToken();
-  if (token && config.headers) {
-    config.headers.Authorization = `Bearer ${token}`;
+
+  if (isPublicAuthRequest(config)) {
+    stripAuthorizationHeaders(config.headers);
+  } else {
+    const token = getAccessToken();
+    if (token && config.headers) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
   }
   return config;
 });
@@ -86,14 +162,7 @@ async function refreshAccessToken(): Promise<string> {
 }
 
 function isAuthEndpoint(url?: string): boolean {
-  if (!url) return false;
-  return (
-    url.includes("/auth/login") ||
-    url.includes("/auth/refresh") ||
-    url.includes("/auth/verify-identity") ||
-    url.includes("/auth/register-face") ||
-    url.includes("/auth/face-login")
-  );
+  return isPublicAuthUrlLoose(url);
 }
 
 api.interceptors.response.use(

@@ -13,20 +13,27 @@ export default function LoginPage() {
   const router = useRouter();
   const setUser = useAuthStore((s) => s.setUser);
   const [loading, setLoading] = useState(false);
-  const [form, setForm] = useState({ email: "", password: "" });
+  const [form, setForm] = useState({ identifier: "", password: "" });
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
     try {
+      const id = form.identifier
+        .trim()
+        .replace(/[\u200b-\u200d\uFEFF]/g, "");
+      const body =
+        id.includes("@")
+          ? { email: id, password: form.password }
+          : { username: id, password: form.password };
       const { data } = await api.post<{
         access: string;
         refresh: string;
         user: User;
-      }>("/auth/login/", form);
+      }>("/auth/login/", body);
       setTokens(data.access, data.refresh);
       setUser(data.user);
-      toast.success(`Welcome back, ${data.user.first_name || data.user.email}`);
+      toast.success(`Welcome back, ${data.user.first_name || data.user.username || data.user.email}`);
       const route = data.user.role === "admin" ? "/dashboard" : "/portal";
       router.push(route);
     } catch (err) {
@@ -43,22 +50,24 @@ export default function LoginPage() {
     <div>
       <h1 className="text-2xl font-bold">Sign in to your account</h1>
       <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
-        Enter your credentials to access the dashboard.
+        Sign in with your email or username and password.
       </p>
 
       <form onSubmit={onSubmit} className="mt-8 space-y-4">
         <div>
-          <label className="label" htmlFor="email">
-            Email
+          <label className="label" htmlFor="identifier">
+            Email or username
           </label>
           <input
-            id="email"
-            type="email"
+            id="identifier"
+            type="text"
             required
-            autoComplete="email"
+            autoComplete="username"
             className="input"
-            value={form.email}
-            onChange={(e) => setForm({ ...form, email: e.target.value })}
+            value={form.identifier}
+            onChange={(e) =>
+              setForm({ ...form, identifier: e.target.value })
+            }
           />
         </div>
         <div>
