@@ -7,7 +7,7 @@ export default function PortalLayout({
   children: React.ReactNode;
 }) {
   return (
-    <AuthGuard allowedRoles={["student", "teacher"]}>
+    <AuthGuard allowedRoles={["student", "teacher"]} signInPath="/portal-login">
       <PortalShell>{children}</PortalShell>
     </AuthGuard>
   );

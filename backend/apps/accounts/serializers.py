@@ -7,7 +7,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
-from .models import normalize_login_email
+from .models import Role, normalize_login_email
 
 User = get_user_model()
 
@@ -67,6 +67,10 @@ class RegisterSerializer(serializers.ModelSerializer):
         if attrs["password"] != attrs["password_confirm"]:
             raise serializers.ValidationError(
                 {"password_confirm": "Passwords do not match."}
+            )
+        if attrs.get("role") == Role.ADMIN:
+            raise serializers.ValidationError(
+                {"role": "Administrator accounts are not created through self-registration."}
             )
         return attrs
 
@@ -169,5 +173,26 @@ class EmailTokenObtainPairSerializer(TokenObtainPairSerializer):
             )
 
         data = super().validate(attrs)
-        data["user"] = UserSerializer(self.user).data
-        return data
+        user = self.user
+
+        if user.is_superuser or user.role == Role.ADMIN:
+            data["user"] = UserSerializer(user).data
+            return data
+
+        if user.role in (Role.STUDENT, Role.TEACHER):
+            if not user.portal_password_configured:
+                raise AuthenticationFailed(
+                    _(
+                        "Password sign-in is not enabled yet. Use Face login first, "
+                        "open the portal, then add your password when prompted "
+                        "(or from the sidebar)."
+                    ),
+                    code="portal_password_not_configured",
+                )
+            data["user"] = UserSerializer(user).data
+            return data
+
+        raise AuthenticationFailed(
+            _("No active account found with the given credentials."),
+            code="no_active_account",
+        )

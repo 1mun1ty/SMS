@@ -39,6 +39,10 @@ class User(AbstractUser):
     updated_at = models.DateTimeField(auto_now=True)
     #: Student/teacher has chosen their own alternate password via portal (vs admin-generated secret).
     portal_password_configured = models.BooleanField(default=False)
+    #: Optional TOTP MFA (columns may exist on DB from earlier experiments).
+    mfa_enabled = models.BooleanField(default=False)
+    mfa_totp_secret = models.CharField(max_length=64, blank=True, default="")
+    mfa_pending_secret = models.CharField(max_length=64, blank=True, default="")
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["username"]

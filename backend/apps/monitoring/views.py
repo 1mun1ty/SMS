@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from datetime import date
 from typing import Iterable
 from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
@@ -20,7 +21,7 @@ from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.tokens import AccessToken
 
-from apps.accounts.permissions import IsAdmin, IsAdminOrTeacher
+from apps.accounts.permissions import IsAdminOrTeacher
 from apps.students.models import Student
 
 from .models import (
@@ -316,8 +317,7 @@ class CameraViewSet(viewsets.ModelViewSet):
 
     def get_permissions(self):
         # Teachers use live monitoring (MJPEG/RTSP), including analyze-frame,
-        # start/stop stream, and must be able to add or fix phone URLs.
-        # Only removing a camera stays admin-only.
+        # start/stop stream, add/update/remove cameras.
         #
         # Special case: `camera_preview` is consumed by `<img src="...">` tags
         # (no Authorization header), so it self-authenticates via `?access=<JWT>`
@@ -325,7 +325,7 @@ class CameraViewSet(viewsets.ModelViewSet):
         if self.action == "camera_preview":
             return [AllowAny()]
         if self.action == "destroy":
-            return [IsAuthenticated(), IsAdmin()]
+            return [IsAuthenticated(), IsAdminOrTeacher()]
         return [IsAuthenticated(), IsAdminOrTeacher()]
 
     def perform_create(self, serializer):
@@ -396,10 +396,15 @@ class CameraViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
-        if camera.source_type == "webcam":
+        from .capture import server_transport_for_camera
+
+        if server_transport_for_camera(camera) is None:
             return Response(
                 {
-                    "detail": "Webcams are captured client-side; use /analyze-image/."
+                    "detail": (
+                        "No server-pull URL for this camera — browser webcams use "
+                        "client-side capture or /analyze-image/."
+                    ),
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )
@@ -564,9 +569,13 @@ class CameraViewSet(viewsets.ModelViewSet):
             )
         content_type = r.headers.get("Content-Type", "multipart/x-mixed-replace")
 
+        # Smaller chunks flush multipart MJPEG to the browser sooner than 64KiB
+        # buffering (less visible “pile-up” lag on phone IP cams).
+        _preview_chunk = int(os.environ.get("CAMERA_PREVIEW_CHUNK_BYTES", "4096"))
+
         def gen():
             try:
-                for chunk in r.iter_content(chunk_size=64 * 1024):
+                for chunk in r.iter_content(chunk_size=_preview_chunk):
                     if chunk:
                         yield chunk
             finally:

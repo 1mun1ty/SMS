@@ -15,7 +15,7 @@ export default function RegisterPage() {
     email: "",
     first_name: "",
     last_name: "",
-    role: "student" as "student" | "teacher" | "admin",
+    role: "student" as "student" | "teacher",
     phone: "",
     password: "",
     password_confirm: "",
@@ -32,7 +32,7 @@ export default function RegisterPage() {
       await api.post("/auth/register/", form);
       clearTokens();
       toast.success("Account created. Please sign in.");
-      router.push("/login");
+      router.push("/face-login");
     } catch (err) {
       const data = (err as { response?: { data?: Record<string, unknown> } })
         .response?.data;
@@ -110,7 +110,6 @@ export default function RegisterPage() {
           >
             <option value="student">Student</option>
             <option value="teacher">Teacher</option>
-            <option value="admin">Admin</option>
           </select>
         </div>
         <div className="grid grid-cols-2 gap-3">
@@ -148,7 +147,7 @@ export default function RegisterPage() {
 
       <p className="mt-6 text-center text-sm text-gray-600 dark:text-gray-400">
         Already have an account?{" "}
-        <Link href="/login" className="font-medium text-brand-600 hover:underline">
+        <Link href="/face-login" className="font-medium text-brand-600 hover:underline">
           Sign in
         </Link>
       </p>

@@ -40,7 +40,57 @@ from .models import Camera, CameraSourceType
 logger = logging.getLogger(__name__)
 
 
+def server_transport_for_camera(camera: Camera) -> CameraSourceType | None:
+    """
+    How the server can pull pixels for ML/surveillance.
+
+    ``source_type=webcam`` usually means browser-only, but teachers sometimes pick
+    "webcam" while pasting an IP Webcam / CCTV URL. If ``url`` looks like RTSP or
+    HTTP(S), infer MJPEG / snapshot / RTSP so Live Monitor and face attendance
+    use the same backend path as a correctly typed camera.
+    """
+    url = (camera.url or "").strip()
+    raw = camera.source_type
+    try:
+        st = CameraSourceType(raw) if not isinstance(raw, CameraSourceType) else raw
+    except ValueError:
+        return None
+
+    if st == CameraSourceType.WEBCAM:
+        if not url:
+            return None
+        lu = url.lower()
+        if lu.startswith(("rtsp://", "rtsps://")):
+            return CameraSourceType.RTSP
+        if lu.startswith(("http://", "https://")):
+            snap_hints = (
+                "/shot.jpg",
+                "/photo.jpg",
+                "/snapshot",
+                "/still.jpg",
+                "/capture",
+                "/image.jpg",
+                "/img.jpg",
+                "action=snapshot",
+                "snapshot.jpg",
+                "/jpeg",
+                "/jpg?",
+            )
+            if any(h in lu for h in snap_hints):
+                return CameraSourceType.SNAPSHOT
+            return CameraSourceType.MJPEG
+        return None
+
+    if st == CameraSourceType.RTSP:
+        return CameraSourceType.RTSP if url else None
+    if st in (CameraSourceType.MJPEG, CameraSourceType.SNAPSHOT):
+        return st if url else None
+    return None
+
+
 CAPTURE_IDLE_TIMEOUT = int(os.environ.get("CAPTURE_IDLE_TIMEOUT_SECONDS", "0"))  # seconds before an unused capture is released (0 = never)
+# Smaller reads assemble MJPEG JPEG boundaries sooner (lower latency vs 16–64KiB).
+MJPEG_READ_CHUNK = int(os.environ.get("MJPEG_READ_CHUNK_BYTES", "4096"))
 SNAPSHOT_TIMEOUT = 6          # HTTP timeout for snapshot URLs
 TCP_PROBE_TIMEOUT = 2.0       # quick reachability check before cv2.VideoCapture
 UNREACHABLE_BACKOFF = 8.0     # how long to remember an unreachable host
@@ -155,13 +205,14 @@ class CaptureManager:
 
     def grab(self, camera: Camera) -> Optional[np.ndarray]:
         """Grab one BGR frame from the camera, or None on failure."""
-        if camera.source_type == CameraSourceType.SNAPSHOT:
+        eff = server_transport_for_camera(camera)
+        if eff == CameraSourceType.SNAPSHOT:
             return _fetch_snapshot(camera, self._record_error)
 
-        if camera.source_type == CameraSourceType.MJPEG:
+        if eff == CameraSourceType.MJPEG:
             return self._grab_mjpeg(camera)
 
-        if camera.source_type == CameraSourceType.RTSP:
+        if eff == CameraSourceType.RTSP:
             return self._grab_rtsp(camera)
 
         return None
@@ -348,8 +399,9 @@ class CaptureManager:
         if cap is None:
             return None
 
-        # Drain any stale buffered frames so we always serve "now"
-        for _ in range(2):
+        # Drain buffered frames so OpenCV serves the freshest picture (phones/NVRs buffer).
+        _drain = int(os.environ.get("RTSP_DRAIN_FRAMES", "5"))
+        for _ in range(max(1, _drain)):
             cap.grab()
 
         ok, frame = cap.read()
@@ -618,7 +670,7 @@ def _iter_mjpeg_frames(response) -> Iterator[bytes]:
     EOI = b"\xff\xd9"
     MAX_BUF = 6 * 1024 * 1024  # 6 MB safety cap per scan window
     try:
-        for chunk in response.iter_content(chunk_size=8192):
+        for chunk in response.iter_content(chunk_size=MJPEG_READ_CHUNK):
             if not chunk:
                 continue
             buf.extend(chunk)

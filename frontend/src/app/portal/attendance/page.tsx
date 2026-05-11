@@ -1,6 +1,3 @@
-"use client";
-
-import AttendancePage from "@/app/dashboard/attendance/page";
+import AttendancePage from "@/components/portal-pages/AttendancePage";
 
 export default AttendancePage;
-

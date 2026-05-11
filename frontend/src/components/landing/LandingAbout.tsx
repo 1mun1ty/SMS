@@ -73,14 +73,15 @@ export function LandingAbout() {
                 { label: "Face login", href: "/face-login" },
                 { label: "Register face", href: "/register-face" },
                 { label: "Student portal", href: "/portal" },
+                { label: "Admin sign in", href: "/admin-login" },
               ]}
             />
             <FooterCol
               title="Platform"
               links={[
-                { label: "Dashboard", href: "/dashboard" },
-                { label: "Reports", href: "/dashboard/reports" },
-                { label: "Monitoring", href: "/dashboard/monitoring" },
+                { label: "Teacher portal", href: "/portal" },
+                { label: "Reports", href: "/portal/reports" },
+                { label: "Monitoring", href: "/portal/monitoring" },
               ]}
             />
             <FooterCol

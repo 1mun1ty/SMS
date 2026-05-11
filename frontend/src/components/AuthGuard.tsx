@@ -10,9 +10,15 @@ import type { User, Role } from "@/lib/types";
 interface Props {
   children: React.ReactNode;
   allowedRoles?: Role[];
+  /** Where to send users when they must sign in again */
+  signInPath?: string;
 }
 
-export function AuthGuard({ children, allowedRoles }: Props) {
+export function AuthGuard({
+  children,
+  allowedRoles,
+  signInPath = "/face-login",
+}: Props) {
   const router = useRouter();
   const { user, setUser, clear } = useAuthStore();
 
@@ -22,7 +28,7 @@ export function AuthGuard({ children, allowedRoles }: Props) {
     const token = getAccessToken();
     if (!token) {
       clear();
-      router.replace("/login");
+      router.replace(signInPath);
       return;
     }
     const ac = new AbortController();
@@ -38,15 +44,15 @@ export function AuthGuard({ children, allowedRoles }: Props) {
         }
         clearTokens();
         clear();
-        router.replace("/login");
+        router.replace(signInPath);
       });
     return () => ac.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [signInPath]);
 
   useEffect(() => {
     if (user && allowedRoles && !allowedRoles.includes(user.role)) {
-      router.replace(user.role === "admin" ? "/dashboard" : "/portal");
+      router.replace(user.role === "admin" ? "/admin" : "/portal");
     }
   }, [user, allowedRoles, router]);
 

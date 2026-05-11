@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Camera, ClipboardList, FileText, LayoutDashboard } from "lucide-react";
+import { Calendar, Camera, FileText, LayoutDashboard } from "lucide-react";
 import { useAuthStore } from "@/store/auth";
 
 export default function PortalHome() {
@@ -24,10 +24,10 @@ export default function PortalHome() {
             desc="Start sessions and view incidents."
           />
           <QuickLink
-            href="/portal/attendance"
-            icon={ClipboardList}
-            title="Attendance"
-            desc="View and manage attendance records."
+            href="/portal/classes"
+            icon={Calendar}
+            title="Schedule"
+            desc="Weekly classes, rosters, and face attendance by date."
           />
           <QuickLink
             href="/portal/reports"

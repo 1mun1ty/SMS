@@ -181,6 +181,15 @@ export default function RegisterFacePage() {
             <b>{identity.display_name}</b> ({identity.identifier}) — you can
             now log in with your face.
           </p>
+          <p className="mt-3 text-sm text-gray-600 dark:text-gray-400">
+            After your first Face login, the portal will ask you to add a
+            password so you can also sign in with your{" "}
+            <span className="font-medium">email or username</span> on the{" "}
+            <Link href="/portal-login" className="text-brand-600 hover:underline dark:text-brand-400">
+              Portal sign-in
+            </Link>{" "}
+            page.
+          </p>
           <button
             onClick={() => router.push("/face-login")}
             className="btn-primary mt-6"

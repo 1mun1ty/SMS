@@ -6,9 +6,46 @@ from django.conf import settings
 from django.db import models
 
 
+class Section(models.Model):
+    """
+    Cohort slice: same department, program, batch, season, semester — multiple sections A/B/…
+    with a soft capacity used when assigning students.
+    """
+
+    department = models.CharField(max_length=100)
+    program = models.CharField(max_length=20)
+    batch_year = models.PositiveSmallIntegerField()
+    season = models.CharField(max_length=2)
+    semester = models.PositiveSmallIntegerField()
+    label = models.CharField(max_length=10)
+    max_students = models.PositiveSmallIntegerField(default=40)
+
+    class Meta:
+        ordering = ("department", "program", "batch_year", "season", "semester", "label")
+        unique_together = (
+            (
+                "department",
+                "program",
+                "batch_year",
+                "season",
+                "semester",
+                "label",
+            ),
+        )
+
+    def __str__(self) -> str:
+        return f"{self.department} {self.program} {self.batch_year} {self.season} S{self.semester}-{self.label}"
+
+
 class Course(models.Model):
     code = models.CharField(max_length=20, unique=True)
     name = models.CharField(max_length=150)
+    catalog_department = models.CharField(
+        max_length=120,
+        blank=True,
+        default="",
+        help_text="Catalog / owning department label (optional).",
+    )
     description = models.TextField(blank=True)
     teacher = models.ForeignKey(
         "teachers.Teacher",
@@ -54,10 +91,20 @@ class Student(models.Model):
         default=Season.FALL,
     )
     semester = models.PositiveSmallIntegerField(null=True, blank=True)
+    section = models.ForeignKey(
+        Section,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="students",
+    )
     address = models.TextField(blank=True)
     date_of_birth = models.DateField(null=True, blank=True)
     guardian_name = models.CharField(max_length=150, blank=True)
     guardian_phone = models.CharField(max_length=20, blank=True)
+    #: Present on some DBs (manual / external CMS sync); must have defaults for INSERTs.
+    advisor_hold = models.BooleanField(default=False)
+    fee_status = models.CharField(max_length=16, blank=True, default="")
     courses = models.ManyToManyField(Course, blank=True, related_name="students")
     photo = models.ImageField(upload_to="students/photos/", blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -72,6 +119,14 @@ class Student(models.Model):
     @property
     def is_face_enrolled(self) -> bool:
         return self.user.face_embeddings.exists()
+
+    def save(self, *args, **kwargs) -> None:
+        # Extra safety for drifted SQLite schemas: NOT NULL columns without DB defaults.
+        if self._state.adding:
+            self.advisor_hold = bool(self.advisor_hold)
+            if self.fee_status is None:
+                self.fee_status = ""
+        super().save(*args, **kwargs)
 
 
 def generate_roll_number(

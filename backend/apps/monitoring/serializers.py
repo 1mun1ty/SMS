@@ -3,6 +3,7 @@ from __future__ import annotations
 from django.core.validators import FileExtensionValidator
 from rest_framework import serializers
 
+from .capture import server_transport_for_camera
 from .models import Camera, CameraSourceType, Detection, MonitoringSession, UnknownIncident
 
 
@@ -10,6 +11,7 @@ class CameraSerializer(serializers.ModelSerializer):
     needs_transcode = serializers.BooleanField(read_only=True)
     is_browser_native = serializers.BooleanField(read_only=True)
     created_by_email = serializers.SerializerMethodField()
+    server_transport = serializers.SerializerMethodField()
 
     class Meta:
         model = Camera
@@ -25,6 +27,7 @@ class CameraSerializer(serializers.ModelSerializer):
             "detection_enabled",
             "needs_transcode",
             "is_browser_native",
+            "server_transport",
             "created_by",
             "created_by_email",
             "created_at",
@@ -38,6 +41,12 @@ class CameraSerializer(serializers.ModelSerializer):
 
     def get_created_by_email(self, obj: Camera) -> str | None:
         return obj.created_by.email if obj.created_by else None
+
+    def get_server_transport(self, obj: Camera) -> str | None:
+        eff = server_transport_for_camera(obj)
+        if eff is None:
+            return None
+        return eff.value if isinstance(eff, CameraSourceType) else str(eff)
 
     def validate(self, attrs):
         source = attrs.get("source_type") or getattr(

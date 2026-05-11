@@ -1,6 +1,3 @@
-"use client";
+import UnknownIncidentsPage from "@/components/portal-pages/UnknownIncidentsPage";
 
-import IncidentsPage from "@/app/dashboard/monitoring/incidents/page";
-
-export default IncidentsPage;
-
+export default UnknownIncidentsPage;

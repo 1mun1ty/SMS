@@ -5,10 +5,12 @@ import secrets
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from rest_framework import serializers
+from rest_framework.validators import UniqueTogetherValidator
 
 from apps.accounts.serializers import UserSerializer
+from apps.students.models import Course, Section
 
-from .models import Teacher, generate_employee_id
+from .models import Teacher, TeachingAssignment, generate_employee_id
 
 User = get_user_model()
 
@@ -143,3 +145,85 @@ class UpdateTeacherSerializer(serializers.ModelSerializer):
             setattr(instance, k, v)
         instance.save()
         return instance
+
+
+class TeachingAssignmentSerializer(serializers.ModelSerializer):
+    """Admin CRUD + teacher read: who teaches which course to which section."""
+
+    class Meta:
+        model = TeachingAssignment
+        fields = ("id", "teacher", "course", "section", "created_at")
+        read_only_fields = ("id", "created_at")
+        validators = [
+            UniqueTogetherValidator(
+                queryset=TeachingAssignment.objects.all(),
+                fields=("teacher", "course", "section"),
+            ),
+        ]
+
+    def to_representation(self, instance: TeachingAssignment) -> dict:
+        """Nested shapes for portal UIs (course/section pickers, admin table)."""
+        t = instance.teacher
+        u = t.user
+        c = instance.course
+        sec = instance.section
+        return {
+            "id": instance.pk,
+            "created_at": instance.created_at,
+            "teacher": {
+                "id": t.pk,
+                "employee_id": t.employee_id,
+                "user": {
+                    "id": u.pk,
+                    "first_name": u.first_name,
+                    "last_name": u.last_name,
+                    "email": u.email,
+                },
+            },
+            "course": {
+                "id": c.pk,
+                "code": c.code,
+                "name": c.name,
+            },
+            "section": {
+                "id": sec.pk,
+                "department": sec.department,
+                "program": sec.program,
+                "batch_year": sec.batch_year,
+                "season": sec.season,
+                "semester": sec.semester,
+                "label": sec.label,
+                "max_students": sec.max_students,
+            },
+        }
+
+
+class _AssignmentPairSerializer(serializers.Serializer):
+    course = serializers.PrimaryKeyRelatedField(queryset=Course.objects.all())
+    section = serializers.PrimaryKeyRelatedField(queryset=Section.objects.all())
+
+
+class TeachingAssignmentBulkSerializer(serializers.Serializer):
+    """Admin: assign one teacher to many (course, section) pairs in one request."""
+
+    teacher = serializers.PrimaryKeyRelatedField(queryset=Teacher.objects.all())
+    pairs = _AssignmentPairSerializer(many=True)
+
+    def validate_pairs(self, value: list[dict]) -> list[dict]:
+        if not value:
+            raise serializers.ValidationError("Add at least one course and section pair.")
+        if len(value) > 64:
+            raise serializers.ValidationError("At most 64 pairs per save.")
+        seen: set[tuple[int, int]] = set()
+        deduped: list[dict] = []
+        for item in value:
+            c = item["course"]
+            s = item["section"]
+            key = (c.pk, s.pk)
+            if key in seen:
+                continue
+            seen.add(key)
+            deduped.append(item)
+        if not deduped:
+            raise serializers.ValidationError("Duplicate pairs were removed; nothing left to save.")
+        return deduped

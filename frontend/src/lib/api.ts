@@ -129,8 +129,16 @@ api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   // append the slash for Django/DRF.
   if (typeof window !== "undefined" && typeof config.url === "string") {
     const [path, qs] = config.url.split("?", 2);
-    const normalizedPath = path.length > 1 ? path.replace(/\/+$/, "") : path;
-    config.url = qs ? `${normalizedPath}?${qs}` : normalizedPath;
+    // Only strip trailing slashes when there is **no** query string. GETs like
+    // `/scheduling/rooms/?page=2` must keep the slash before `?` or Django's
+    // trailing-slash routes 404 and paginated lists stay empty.
+    if (!qs) {
+      const normalizedPath =
+        path.length > 1 ? path.replace(/\/+$/, "") : path;
+      config.url = normalizedPath;
+    } else {
+      config.url = `${path}?${qs}`;
+    }
   }
 
   if (isPublicAuthRequest(config)) {
@@ -165,6 +173,14 @@ function isAuthEndpoint(url?: string): boolean {
   return isPublicAuthUrlLoose(url);
 }
 
+function signInLandingHref(): string {
+  if (typeof window === "undefined") return "/face-login";
+  const p = window.location.pathname;
+  if (p.startsWith("/admin")) return "/admin-login";
+  if (p.startsWith("/portal")) return "/portal-login";
+  return "/face-login";
+}
+
 api.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
@@ -193,7 +209,7 @@ api.interceptors.response.use(
       } catch {
         clearTokens();
         if (typeof window !== "undefined") {
-          window.location.href = "/login";
+          window.location.href = signInLandingHref();
         }
       }
     }

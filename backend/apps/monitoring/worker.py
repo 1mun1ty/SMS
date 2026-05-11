@@ -35,9 +35,9 @@ logger = logging.getLogger(__name__)
 # seconds without a ping → worker exits
 # Set WORKER_IDLE_SHUTDOWN_SECONDS=0 to keep running until server stops.
 WORKER_IDLE_SHUTDOWN = int(os.environ.get("WORKER_IDLE_SHUTDOWN_SECONDS", "0"))
-MAX_LOOP_HZ = int(os.environ.get("DETECTION_MAX_HZ", "20"))  # cap inference rate (CPU saver). Phone / IP cam
+MAX_LOOP_HZ = int(os.environ.get("DETECTION_MAX_HZ", "22"))  # cap inference rate (CPU saver). Phone / IP cam
                             # path uses this; the UI SmoothTracker still draws
-                            # at 60fps between samples. 12–18 Hz is typical.
+                            # at 60fps between samples. Raise via env if the host keeps up.
 PERSIST_INTERVAL = 4.0      # seconds between bulk DB persists
 ERROR_BACKOFF = 0.5         # how long to sleep after a frame failure
 

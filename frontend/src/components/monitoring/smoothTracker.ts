@@ -108,18 +108,17 @@ const WEBCAM: ProfileT = {
 };
 
 const REMOTE: ProfileT = {
-  stickyMs: 1400,
-  fadeMs: 600,
-  maxLostExtra: 200,
-  // More responsive remote tracking (phones / RTSP).
-  // Combined with per-frame velocity prediction this should feel "real-time"
-  // instead of delayed behind the subject's face.
-  displayLerp: 0.55,
-  targetEma: 0.78,
+  stickyMs: 1300,
+  fadeMs: 520,
+  maxLostExtra: 220,
+  // Slightly snappier lerp + EMA so boxes track phone / Wi‑Fi jitter smoothly
+  // without the “swimming behind” feel when worker Hz improves.
+  displayLerp: 0.62,
+  targetEma: 0.82,
   iouMatch: 0.1,
   centerDistFrac: 0.62,
-  velocityEma: 0.85,
-  maxVelPxPerMs: 5.0,
+  velocityEma: 0.88,
+  maxVelPxPerMs: 5.5,
 };
 
 export type SmoothingProfile = "webcam" | "remote";

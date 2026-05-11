@@ -1,6 +1,3 @@
-"use client";
-
-import MonitoringPage from "@/app/dashboard/monitoring/page";
+import MonitoringPage from "@/components/portal-pages/MonitoringPage";
 
 export default MonitoringPage;
-

@@ -24,9 +24,10 @@ from .services import resolve_identifier
 
 
 def _ml_ready() -> bool:
+    """InsightFace loads lazily inside FaceRecognizer — probe imports here."""
     try:
         import cv2  # noqa: F401
-        from apps.monitoring.ml.face_recognizer import get_face_recognizer  # noqa: F401
+        from insightface.app import FaceAnalysis  # noqa: F401
     except ImportError:
         return False
     return True

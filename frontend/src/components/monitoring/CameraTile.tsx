@@ -45,12 +45,11 @@ import { clearCanvas, drawTracker } from "./overlay";
 import { SmoothTracker } from "./smoothTracker";
 import type { FrameAnalysis } from "./detectionTypes";
 
-// With server-side detection workers, /analyze-frame/ is now a cache
-// read (~1ms). Poll fast enough that the smoothed tracker has fresh
-// targets without spamming the network. Backend caps inference at
-// ~12 Hz so 120ms keeps us a hair ahead of fresh data.
-const MIN_INTERVAL_MS = 80;
-const MAX_INTERVAL_MS = 2500;
+// With server-side detection workers, /analyze-frame/ is a cache read (~1ms).
+// Poll slightly faster than typical worker Hz (~18–22) so the SmoothTracker
+// gets fresh targets without wasting bandwidth on idle backoff.
+const MIN_INTERVAL_MS = 48;
+const MAX_INTERVAL_MS = 2200;
 
 // --- MJPEG / mobile IP-cam: auto-reconnect --------------------------------
 const MJPEG_RETRY_BASE_MS = 2000;
@@ -62,7 +61,8 @@ interface Props {
   showOverlay: boolean;
   onAnalysis: (frame: FrameAnalysis) => void;
   onMetrics?: (cameraId: number, metrics: CameraLiveMetrics) => void;
-  onRemove: (camera: Camera) => void;
+  /** Omit to hide “Remove camera” (e.g. teacher Live Monitor during class). */
+  onRemove?: (camera: Camera) => void;
   onExpand: (camera: Camera) => void;
   onEdit?: (camera: Camera) => void;
   /** Surveillance control-room chrome (Live View page). */
@@ -70,6 +70,11 @@ interface Props {
   tileIndex?: number;
   viewMode?: "grid" | "list";
   pinned?: boolean;
+  /**
+   * When true, marks the feed element so Live Monitor can snapshot JPEGs for face-lecture
+   * attendance (browser webcam / RTSP in-page video, or MJPEG img).
+   */
+  faceAttendanceCapture?: boolean;
 }
 
 export type CameraLiveMetrics = {
@@ -101,6 +106,7 @@ export function CameraTile({
   tileIndex = 0,
   viewMode = "grid",
   pinned = false,
+  faceAttendanceCapture = false,
 }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
@@ -380,7 +386,7 @@ export function CameraTile({
       // <img> + reconnectBust handles a fresh connection.
     } else if (isSnapshot) {
       setStatus("connecting");
-      const id = window.setInterval(() => setSnapshotTick((t) => t + 1), 1500);
+      const id = window.setInterval(() => setSnapshotTick((t) => t + 1), 850);
       return () => {
         cancelledRef.current = true;
         window.clearInterval(id);
@@ -487,7 +493,17 @@ export function CameraTile({
 
       const Hls = (await import("hls.js")).default;
       if (Hls.isSupported()) {
-        const hls = new Hls({ lowLatencyMode: true, enableWorker: true });
+        const hls = new Hls({
+          lowLatencyMode: true,
+          enableWorker: true,
+          // Keep playback closer to the live edge (smoother / lower delay than defaults).
+          maxBufferLength: 14,
+          maxMaxBufferLength: 24,
+          liveSyncDurationCount: 2,
+          liveMaxLatencyDurationCount: 12,
+          liveDurationInfinity: true,
+          capLevelToPlayerSize: true,
+        });
         hls.loadSource(url);
         hls.attachMedia(video);
         hls.on(Hls.Events.MANIFEST_PARSED, () => {
@@ -535,13 +551,13 @@ export function CameraTile({
       );
       return;
     }
-    // target: keep next interval ~ 1.2x the observed latency, clamped.
+    // Tight coupling to server latency — gentler multiplier avoids overlay lag.
     const target = Math.min(
       MAX_INTERVAL_MS,
-      Math.max(MIN_INTERVAL_MS, latencyMs * 1.2),
+      Math.max(MIN_INTERVAL_MS, latencyMs * 1.06),
     );
     intervalRef.current =
-      intervalRef.current * 0.6 + target * 0.4;
+      intervalRef.current * 0.55 + target * 0.45;
   }, []);
 
   const analyze = useCallback(async () => {
@@ -809,6 +825,12 @@ export function CameraTile({
     analyzeRef.current = analyze;
   }, [analyze]);
 
+  useEffect(() => {
+    if (status === "live") {
+      intervalRef.current = MIN_INTERVAL_MS;
+    }
+  }, [status]);
+
   // schedule loop
   useEffect(() => {
     if (status !== "live" || !detEnabled) {
@@ -978,6 +1000,7 @@ export function CameraTile({
         {isWebcam || isRtsp ? (
           <video
             ref={videoRef}
+            data-sms-face-attendance-capture={faceAttendanceCapture ? "1" : undefined}
             className={cn(
               "absolute inset-0 h-full w-full object-contain",
               surveillance && "pointer-events-none",
@@ -998,6 +1021,9 @@ export function CameraTile({
               key={`mjpeg-${reconnectBust}`}
               src={mjpegSrc}
               alt={camera.name}
+              data-sms-face-attendance-capture={faceAttendanceCapture ? "1" : undefined}
+              decoding="async"
+              fetchPriority="high"
               className={cn(
                 "absolute inset-0 h-full w-full object-contain",
                 surveillance && "pointer-events-none",
@@ -1015,6 +1041,9 @@ export function CameraTile({
               key={`snap-${reconnectBust}`}
               src={snapshotUrl}
               alt={camera.name}
+              data-sms-face-attendance-capture={faceAttendanceCapture ? "1" : undefined}
+              decoding="async"
+              fetchPriority="high"
               className={cn(
                 "absolute inset-0 h-full w-full object-contain",
                 surveillance && "pointer-events-none",
@@ -1261,16 +1290,18 @@ export function CameraTile({
                 <Pencil className="h-3.5 w-3.5" /> Edit camera
               </button>
             )}
-            <button
-              type="button"
-              className="flex w-full items-center gap-2 px-3 py-2 text-rose-300 hover:bg-rose-900/40"
-              onClick={() => {
-                setMenuOpen(false);
-                onRemove(camera);
-              }}
-            >
-              <Trash2 className="h-3.5 w-3.5" /> Remove camera
-            </button>
+            {onRemove ? (
+              <button
+                type="button"
+                className="flex w-full items-center gap-2 px-3 py-2 text-rose-300 hover:bg-rose-900/40"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onRemove(camera);
+                }}
+              >
+                <Trash2 className="h-3.5 w-3.5" /> Remove camera
+              </button>
+            ) : null}
           </div>
         )}
 

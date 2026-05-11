@@ -12,12 +12,16 @@ export interface TrackedUser {
 }
 
 export interface UnknownFace {
+  /** Stable within session: `uk-{cameraId}-{slotIndex}` (left→right). */
   id: string;
+  slot_index?: number;
   last_seen: number;
   count: number;
   preview: string;
   camera_id: number | null;
   camera_name: string | null;
+  /** Kept on screen briefly after a missed detection frame (see mergeUnknownFaceSlots). */
+  ghost?: boolean;
 }
 
 export interface FrameAnalysis {

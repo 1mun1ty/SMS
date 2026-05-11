@@ -49,6 +49,40 @@ class Teacher(models.Model):
         return self.user.face_embeddings.exists()
 
 
+class TeachingAssignment(models.Model):
+    """
+    Admin-defined: this teacher delivers ``course`` to ``section``.
+
+    Used for teacher reports and filters. When at least one row exists for a
+    teacher, section lists for that course come from these rows (still merged
+    with timetable sections for the same course).
+    """
+
+    teacher = models.ForeignKey(
+        Teacher,
+        on_delete=models.CASCADE,
+        related_name="teaching_assignments",
+    )
+    course = models.ForeignKey(
+        "students.Course",
+        on_delete=models.CASCADE,
+        related_name="teaching_assignments",
+    )
+    section = models.ForeignKey(
+        "students.Section",
+        on_delete=models.CASCADE,
+        related_name="teaching_assignments",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("teacher_id", "course__code", "section__label")
+        unique_together = (("teacher", "course", "section"),)
+
+    def __str__(self) -> str:
+        return f"{self.teacher_id}: {self.course.code} → Sec {self.section.label}"
+
+
 def generate_employee_id(department: str) -> str:
     """
     Generate a faculty/employee ID.

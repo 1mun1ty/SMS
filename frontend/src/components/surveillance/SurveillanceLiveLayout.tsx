@@ -6,7 +6,6 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Bell,
   Camera as CameraIcon,
-  GraduationCap,
   LayoutDashboard,
   LayoutGrid,
   List,
@@ -14,7 +13,6 @@ import {
   PlayCircle,
   RefreshCw,
   Settings,
-  Users,
   Video,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -67,13 +65,8 @@ function formatClock(ts: number): string {
 type NavDef = { href: string; label: string; icon: typeof LayoutDashboard };
 
 const TOP_NAV: NavDef[] = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/dashboard/monitoring", label: "Live View", icon: Video },
-];
-
-const ADMIN_NAV: NavDef[] = [
-  { href: "/dashboard/students", label: "Students", icon: Users },
-  { href: "/dashboard/teachers", label: "Teachers", icon: GraduationCap },
+  { href: "/portal", label: "Portal", icon: LayoutDashboard },
+  { href: "/portal/monitoring", label: "Live View", icon: Video },
 ];
 
 const MORE_NAV: NavDef[] = [
@@ -98,7 +91,6 @@ type Props = {
   operatorName: string;
   operatorRole?: string | null;
   operatorAvatarUrl?: string | null;
-  isAdmin?: boolean;
   pageTitle?: string;
   children: React.ReactNode;
   onTimelineEventClick?: (e: TimelineEvent) => void;
@@ -119,7 +111,6 @@ export function SurveillanceLiveLayout({
   operatorName,
   operatorRole,
   operatorAvatarUrl,
-  isAdmin,
   pageTitle = "Live View",
   children,
   onTimelineEventClick,
@@ -152,10 +143,7 @@ export function SurveillanceLiveLayout({
     return "?";
   }, [operatorName]);
 
-  const navItems = useMemo(
-    () => [...TOP_NAV, ...(isAdmin ? ADMIN_NAV : []), ...MORE_NAV],
-    [isAdmin],
-  );
+  const navItems = useMemo(() => [...TOP_NAV, ...MORE_NAV], []);
 
   return (
     <div className="flex h-screen min-h-0 w-full overflow-hidden bg-[#0A0C10] text-[#F0F2F5]">

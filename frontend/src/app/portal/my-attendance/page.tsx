@@ -7,27 +7,44 @@ import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";
 import type { Student } from "@/lib/types";
 
-interface PagedResponse<T> {
-  results: T[];
-}
-
 interface AttendanceReport {
   student_id: number;
   totals: { total: number; present: number; absent: number; late: number };
   attendance_percentage: number;
+  sources?: {
+    manual_sessions: {
+      total: number;
+      present: number;
+      absent: number;
+      late: number;
+    };
+    face_lectures_finalized: {
+      total: number;
+      present: number;
+      absent: number;
+    };
+  };
 }
 
 export default function PortalMyAttendancePage() {
   const user = useAuthStore((s) => s.user);
 
-  const { data: studentResp } = useQuery({
+  const {
+    data: studentResp,
+    isLoading: studentLoading,
+    isError: studentQueryError,
+  } = useQuery({
     queryKey: ["me-student", user?.id],
     enabled: !!user && user.role === "student",
     queryFn: async () => {
-      const { data } = await api.get<PagedResponse<Student>>(
-        `/students/?user=${user!.id}`,
-      );
-      return data.results[0] ?? null;
+      try {
+        const { data } = await api.get<Student>("/students/me/");
+        return data;
+      } catch (e: unknown) {
+        const ax = e as { response?: { status?: number } };
+        if (ax.response?.status === 404) return null;
+        throw e;
+      }
     },
   });
 
@@ -46,11 +63,15 @@ export default function PortalMyAttendancePage() {
     return (
       <div>
         <p className="text-sm text-gray-600 dark:text-gray-400">
-          This page is for students. Teachers manage attendance from{" "}
-          <Link href="/portal/attendance" className="font-medium text-brand-600 hover:underline">
-            Attendance
-          </Link>
-          .
+          This page is for students. Teachers use{" "}
+          <Link href="/portal/classes" className="font-medium text-brand-600 hover:underline">
+            Schedule
+          </Link>{" "}
+          (open a class for roster and face session) and{" "}
+          <Link href="/portal/monitoring" className="font-medium text-brand-600 hover:underline">
+            Live Monitor
+          </Link>{" "}
+          during class.
         </p>
       </div>
     );
@@ -68,14 +89,29 @@ export default function PortalMyAttendancePage() {
 
       <h1 className="text-2xl font-bold">My attendance</h1>
       <p className="text-sm text-gray-500">
-        Summary from marked sessions — loaded only on this page.
+        Combines manual attendance marks and finalized face-lecture sessions — loaded only on this
+        page.
       </p>
 
-      {!studentResp ? (
+      {studentLoading ? (
+        <div className="mt-8 card">
+          <p className="text-sm text-gray-500">Loading your profile…</p>
+        </div>
+      ) : studentQueryError ? (
         <div className="mt-8 card">
           <p className="text-sm text-gray-500">
-            No student profile linked to your account yet. Please contact your
-            administrator.
+            Could not reach the server or load your student profile. Try again in a moment.
+          </p>
+        </div>
+      ) : !studentResp ? (
+        <div className="mt-8 card space-y-2">
+          <p className="text-sm text-gray-600 dark:text-gray-400">
+            No student profile is linked to this login. Face attendance and manual marks still exist
+            in the database for your roll number, but the portal needs your user account attached to a{" "}
+            <strong>Student</strong> row (Admin → Students → your account as User).
+          </p>
+          <p className="text-xs text-gray-500">
+            Signed in as <span className="font-mono">{user?.email}</span>
           </p>
         </div>
       ) : (
@@ -106,6 +142,31 @@ export default function PortalMyAttendancePage() {
               </div>
             </div>
           </div>
+
+          {report?.sources &&
+          (report.sources.manual_sessions.total > 0 ||
+            report.sources.face_lectures_finalized.total > 0) ? (
+            <div className="mt-4 rounded-lg border border-gray-200 bg-gray-50/80 px-4 py-3 text-sm dark:border-gray-700 dark:bg-gray-900/40">
+              <p className="font-medium text-gray-700 dark:text-gray-200">Breakdown</p>
+              <ul className="mt-2 list-inside list-disc text-gray-600 dark:text-gray-400">
+                {report.sources.manual_sessions.total > 0 ? (
+                  <li>
+                    Manual sessions: {report.sources.manual_sessions.present} present,{" "}
+                    {report.sources.manual_sessions.absent} absent,{" "}
+                    {report.sources.manual_sessions.late} late (
+                    {report.sources.manual_sessions.total} total)
+                  </li>
+                ) : null}
+                {report.sources.face_lectures_finalized.total > 0 ? (
+                  <li>
+                    Face lecture (finalized): {report.sources.face_lectures_finalized.present}{" "}
+                    present, {report.sources.face_lectures_finalized.absent} absent (
+                    {report.sources.face_lectures_finalized.total} classes)
+                  </li>
+                ) : null}
+              </ul>
+            </div>
+          ) : null}
 
           <div className="mt-8 card">
             <h2 className="text-lg font-semibold">Profile</h2>

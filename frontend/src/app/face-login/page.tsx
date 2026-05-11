@@ -8,6 +8,7 @@ import { ArrowLeft, ScanLine, Loader2, CameraOff } from "lucide-react";
 import { api, setTokens } from "@/lib/api";
 import { useAuthStore } from "@/store/auth";
 import type { User } from "@/lib/types";
+import { SmsLogo } from "@/components/landing/SmsLogo";
 
 export default function FaceLoginPage() {
   const router = useRouter();
@@ -75,8 +76,7 @@ export default function FaceLoginPage() {
       );
 
       stop();
-      const route = data.user.role === "admin" ? "/dashboard" : "/portal";
-      router.push(route);
+      router.push(data.user.role === "admin" ? "/admin" : "/portal");
     } catch (err) {
       const res = (err as { response?: { status?: number; data?: { detail?: string } } })
         .response;
@@ -127,6 +127,9 @@ export default function FaceLoginPage() {
         </Link>
 
         <section className="mt-5 rounded-2xl border border-white/[0.1] bg-gradient-to-br from-nydrax-purple/95 via-[#522089]/95 to-nydrax-pink/95 p-5 shadow-xl">
+          <div className="mb-5 flex justify-center [&_a]:ring-offset-transparent">
+            <SmsLogo />
+          </div>
           <h1 className="text-center text-lg font-semibold text-white">Face login</h1>
           <p className="mt-1 text-center text-xs text-white/65">
             Look at the camera — we match you automatically.
@@ -198,13 +201,24 @@ export default function FaceLoginPage() {
           )}
 
           <p className="mt-5 border-t border-white/10 pt-4 text-center text-[11px] text-white/50">
+            <Link
+              href="/portal-login"
+              className="font-medium text-cyan-200/95 hover:underline"
+            >
+              Portal sign in
+            </Link>
+            <span className="mx-2 text-white/25">·</span>
             <Link href="/register-face" className="font-medium text-white/80 hover:underline">
               Register face
             </Link>
             <span className="mx-2 text-white/25">·</span>
-            <Link href="/login" className="font-medium text-white/80 hover:underline">
-              Password login
+            <Link href="/admin-login" className="font-medium text-white/80 hover:underline">
+              Admin sign in
             </Link>
+          </p>
+          <p className="mt-2 text-center text-[10px] text-white/40">
+            Password login works after you add a password inside the portal (students
+            &amp; teachers).
           </p>
         </section>
       </div>

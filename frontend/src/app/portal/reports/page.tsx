@@ -1,6 +1,3 @@
-"use client";
-
-import ReportsPage from "@/app/dashboard/reports/page";
+import ReportsPage from "@/components/portal-pages/ReportsPage";
 
 export default ReportsPage;
-

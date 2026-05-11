@@ -256,7 +256,7 @@ export function AlternatePasswordModal() {
                   <p className="mt-2 text-center text-[13px] leading-relaxed text-white/70">
                     {configured
                       ? "Enter your current password, then choose a new one."
-                      : "Use your email and username on the login page when face login isn’t available."}
+                      : "Choose a password to sign in with your email or username on the Portal sign-in page — or keep using Face login anytime."}
                   </p>
 
                   <div className="mt-4 grid gap-2 rounded-2xl border border-white/12 bg-black/25 p-2.5 backdrop-blur-sm">
@@ -368,13 +368,21 @@ export function AlternatePasswordModal() {
                       </button>
                     )}
                     <p className="text-center text-xs text-white/50">
-                      Sign in at{" "}
+                      Later you can use{" "}
                       <Link
-                        href="/login"
+                        href="/portal-login"
                         className="font-semibold text-cyan-200 underline-offset-2 hover:text-white hover:underline"
                       >
-                        /login
+                        Portal sign in
+                      </Link>{" "}
+                      or{" "}
+                      <Link
+                        href="/face-login"
+                        className="font-semibold text-cyan-200 underline-offset-2 hover:text-white hover:underline"
+                      >
+                        Face login
                       </Link>
+                      .
                     </p>
                   </form>
                 </>
@@ -393,7 +401,14 @@ export function AlternatePasswordModal() {
                     You&apos;re set
                   </h2>
                   <p className="mt-2 text-sm leading-relaxed text-white/72">
-                    Remember these for the login page with your new password:
+                    Use these on the{" "}
+                    <Link
+                      href="/portal-login"
+                      className="font-semibold text-cyan-200 underline-offset-2 hover:underline"
+                    >
+                      Portal sign-in
+                    </Link>{" "}
+                    page with your new password (or continue with Face login):
                   </p>
                   <div className="mt-6 space-y-3 rounded-2xl border border-emerald-400/25 bg-black/30 p-4 text-left backdrop-blur-sm">
                     <div className="flex items-start justify-between gap-2">
