@@ -39,6 +39,7 @@ class CourseSerializer(serializers.ModelSerializer):
             "code",
             "name",
             "catalog_department",
+            "semester",
             "description",
             "teacher",
             "created_at",

@@ -46,6 +46,11 @@ class Course(models.Model):
         default="",
         help_text="Catalog / owning department label (optional).",
     )
+    semester = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        help_text="Which semester of the program this course belongs to (1, 2, 3, …).",
+    )
     description = models.TextField(blank=True)
     teacher = models.ForeignKey(
         "teachers.Teacher",

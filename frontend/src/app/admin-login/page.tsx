@@ -80,17 +80,6 @@ export default function AdminLoginPage() {
           <h1 className="text-center text-lg font-semibold text-white">
             Administrator sign in
           </h1>
-          <p className="mt-1 text-center text-xs text-white/65">
-            Email or username and password. Students and teachers use{" "}
-            <Link href="/face-login" className="text-white/85 underline-offset-2 hover:underline">
-              Face
-            </Link>{" "}
-            or{" "}
-            <Link href="/portal-login" className="text-white/85 underline-offset-2 hover:underline">
-              Portal sign in
-            </Link>{" "}
-            after adding a password in the portal.
-          </p>
 
           <form onSubmit={onSubmit} className="mt-4 space-y-3">
             <div>
@@ -139,29 +128,6 @@ export default function AdminLoginPage() {
               Sign in
             </button>
           </form>
-
-          <p className="mt-5 border-t border-white/10 pt-4 text-center text-[11px] text-white/50">
-            <Link
-              href="/face-login"
-              className="font-medium text-white/80 hover:underline"
-            >
-              Face login
-            </Link>
-            <span className="mx-2 text-white/25">·</span>
-            <Link
-              href="/portal-login"
-              className="font-medium text-white/80 hover:underline"
-            >
-              Portal sign in
-            </Link>
-            <span className="mx-2 text-white/25">·</span>
-            <Link
-              href="/register-face"
-              className="font-medium text-white/80 hover:underline"
-            >
-              Register face
-            </Link>
-          </p>
         </section>
       </div>
     </main>

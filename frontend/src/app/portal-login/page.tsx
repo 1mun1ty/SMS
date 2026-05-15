@@ -161,13 +161,6 @@ export default function PortalLoginPage() {
             >
               Register face
             </Link>
-            <span className="mx-2 text-white/25">·</span>
-            <Link
-              href="/admin-login"
-              className="font-medium text-white/80 hover:underline"
-            >
-              Admin sign in
-            </Link>
           </p>
         </section>
       </div>

@@ -23,7 +23,7 @@ class CourseViewSet(viewsets.ModelViewSet):
     serializer_class = CourseSerializer
     permission_classes = (IsAuthenticated,)
     search_fields = ("code", "name")
-    filterset_fields = ("teacher",)
+    filterset_fields = ("teacher", "semester")
 
 
 class StudentViewSet(viewsets.ModelViewSet):

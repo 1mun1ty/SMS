@@ -20,6 +20,7 @@ export interface Course {
   code: string;
   name: string;
   catalog_department?: string;
+  semester?: number | null;
   description: string;
   teacher: number | null;
   created_at: string;
@@ -229,6 +230,30 @@ export interface DashboardStats {
     absent: number;
     late: number;
   };
+}
+
+/** GET /reports/admin-overview/ — admin dashboard + live slices (poll ~5s). */
+export interface AdminOverviewResponse extends DashboardStats {
+  cameras: {
+    id: number;
+    name: string;
+    location: string;
+    status: "live" | "idle" | "error";
+  }[];
+  attendance_today: {
+    present: number;
+    late: number;
+    absent: number;
+    total: number;
+  };
+  recent_activity: {
+    at: string;
+    kind: string;
+    text: string;
+    initials: string;
+    color_key: string;
+  }[];
+  unknown_incidents: number;
 }
 
 /** GET /reports/teacher/attendance/ — subject → section → weekly slot → lectures. */

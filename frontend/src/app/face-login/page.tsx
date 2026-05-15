@@ -211,10 +211,6 @@ export default function FaceLoginPage() {
             <Link href="/register-face" className="font-medium text-white/80 hover:underline">
               Register face
             </Link>
-            <span className="mx-2 text-white/25">·</span>
-            <Link href="/admin-login" className="font-medium text-white/80 hover:underline">
-              Admin sign in
-            </Link>
           </p>
           <p className="mt-2 text-center text-[10px] text-white/40">
             Password login works after you add a password inside the portal (students

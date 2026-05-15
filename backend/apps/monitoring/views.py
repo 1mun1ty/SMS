@@ -52,12 +52,41 @@ UNKNOWN_REPORT_MAX_MATCH = float(
     __import__("os").environ.get("UNKNOWN_REPORT_MAX_MATCH", "0.25")
 )
 
+# ---------------------------------------------------------------------------
+# Overlay colour palette  (R, G, B)
+# ---------------------------------------------------------------------------
+_COLOR_UNKNOWN = (220,  50,  50)   # red   – unrecognised face
+_COLOR_KNOWN   = ( 30, 210,  90)   # green – matched / known face
+_COLOR_BODY    = (255, 165,   0)   # amber – YOLO body / person box
+
+
 def _build_annotated_jpeg(image_bytes: bytes, payload: dict) -> bytes | None:
+    """
+    Draw face/body bounding boxes + labels onto a JPEG snapshot and return
+    the annotated JPEG bytes.
+
+    Overlay colours
+    ---------------
+    RED   (#DC3232)  unknown face  – no match or score < UNKNOWN_REPORT_MAX_MATCH
+    GREEN (#1ED25A)  known face    – recognised person above threshold
+    AMBER (#FFA500)  body/person   – any YOLO person detection
+
+    Improvements over the original implementation
+    ---------------------------------------------
+    * Scaled TrueType font (auto-discovers DejaVu / Liberation / Arial;
+      falls back to Pillow built-in at a sensible size).
+    * Every label gets a filled semi-transparent black pill background so
+      it stays readable on any camera background colour.
+    * Coloured left-accent bar on each pill reinforces the box colour.
+    * Subtle transparent fill tint inside each box.
+    * Thicker border (4 px) + 1-px dark shadow for contrast on light walls.
+    * Label placed inside the top of the box when there is no room above.
+    * Colour-legend watermark stamped in the bottom-left corner.
+    """
     try:
         from io import BytesIO
-
         from PIL import Image, ImageDraw, ImageFont
-    except Exception:
+    except ImportError:
         return None
 
     try:
@@ -65,51 +94,154 @@ def _build_annotated_jpeg(image_bytes: bytes, payload: dict) -> bytes | None:
     except Exception:
         return None
 
-    draw = ImageDraw.Draw(im)
-    faces = payload.get("faces") or []
-    bodies = payload.get("bodies") or []
+    W, H = im.size
+    # Use RGBA canvas so we can draw semi-transparent fills.
+    draw = ImageDraw.Draw(im, "RGBA")
+
+    # ------------------------------------------------------------------
+    # Font – scale to ~1.8 % of image height so labels stay readable at
+    # any resolution (480p phone cam → 4K CCTV).
+    # ------------------------------------------------------------------
+    FONT_SIZE = max(14, int(H * 0.018))
+    font = None
+    for ttf in (
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+            "C:/Windows/Fonts/arialbd.ttf",
+            "/System/Library/Fonts/Helvetica.ttc",
+    ):
+        try:
+            font = ImageFont.truetype(ttf, FONT_SIZE)
+            break
+        except Exception:
+            continue
+    if font is None:
+        try:
+            font = ImageFont.load_default(size=FONT_SIZE)  # Pillow >= 10
+        except TypeError:
+            font = ImageFont.load_default()
+
+    BOX_W = max(3, int(H * 0.004))  # border thickness scales with resolution
+
+    faces   = payload.get("faces")   or []
+    bodies  = payload.get("bodies")  or []
     matches = payload.get("matches") or []
 
-    # Best-effort font (Pillow default if truetype unavailable).
-    try:
-        font = ImageFont.load_default()
-    except Exception:
-        font = None
+    # ------------------------------------------------------------------
+    # Helper: filled label pill
+    # ------------------------------------------------------------------
+    def _draw_label(x1: int, y1: int, x2: int, text: str, fg: tuple) -> None:
+        """Draw a pill-shaped label above (or inside) the box."""
+        try:
+            bb = font.getbbox(text)
+            tw, th = bb[2] - bb[0], bb[3] - bb[1]
+        except AttributeError:
+            tw, th = draw.textsize(text, font=font)  # type: ignore[attr-defined]
 
-    def box(b, outline):
-        x1 = int(max(0, b.get("x1", 0)))
-        y1 = int(max(0, b.get("y1", 0)))
-        x2 = int(max(0, b.get("x2", 0)))
-        y2 = int(max(0, b.get("y2", 0)))
-        draw.rectangle([x1, y1, x2, y2], outline=outline, width=3)
-        return x1, y1, x2, y2
+        pad_x, pad_y = 6, 3
+        lw = tw + pad_x * 2 + 4   # +4 for the accent bar
+        lh = th + pad_y * 2
 
-    # Bodies in orange.
+        # Place above the box; fall inside if too close to the top edge.
+        ly = (y1 - lh - 2) if (y1 - lh - 2) >= 0 else (y1 + 2)
+        lx = max(0, min(x1, W - lw))
+
+        # Black semi-transparent background pill
+        draw.rectangle([lx, ly, lx + lw, ly + lh], fill=(0, 0, 0, 210))
+        # Coloured left accent bar
+        draw.rectangle([lx, ly, lx + 4, ly + lh], fill=fg + (255,))
+        # Label text
+        draw.text((lx + pad_x + 4, ly + pad_y), text, font=font, fill=fg + (255,))
+
+    # ------------------------------------------------------------------
+    # Helper: box with shadow
+    # ------------------------------------------------------------------
+    def _draw_box(x1: int, y1: int, x2: int, y2: int, color: tuple) -> None:
+        # 1-px dark shadow (offset +1,+1) for contrast on light surfaces
+        draw.rectangle([x1 + 1, y1 + 1, x2 + 1, y2 + 1],
+                       outline=(0, 0, 0, 180), width=BOX_W)
+        draw.rectangle([x1, y1, x2, y2],
+                       outline=color + (255,), width=BOX_W)
+
+    # ------------------------------------------------------------------
+    # Body boxes  (amber)
+    # ------------------------------------------------------------------
     for b in bodies:
-        x1, y1, *_ = box(b, outline=(255, 179, 0))
+        bx1 = int(max(0, b.get("x1", 0)))
+        by1 = int(max(0, b.get("y1", 0)))
+        bx2 = int(max(0, b.get("x2", 0)))
+        by2 = int(max(0, b.get("y2", 0)))
+
+        # Subtle amber fill tint
+        draw.rectangle([bx1, by1, bx2, by2], fill=_COLOR_BODY + (28,))
+        _draw_box(bx1, by1, bx2, by2, _COLOR_BODY)
+
         conf = b.get("confidence")
-        label = f"BODY {conf:.2f}" if isinstance(conf, (int, float)) else "BODY"
-        draw.text((x1 + 4, max(0, y1 - 14)), label, fill=(255, 179, 0), font=font)
+        label = f"BODY  {conf:.0%}" if isinstance(conf, (int, float)) else "BODY"
+        _draw_label(bx1, by1, bx2, label, _COLOR_BODY)
 
-    # Faces: green for confident match, red for unknown/low score.
+    # ------------------------------------------------------------------
+    # Face boxes  (red = unknown / green = known)
+    # ------------------------------------------------------------------
     for i, f in enumerate(faces):
-        m = matches[i] if i < len(matches) else None
-        score = (m or {}).get("score") if isinstance(m, dict) else None
-        user = (m or {}).get("user") if isinstance(m, dict) else None
-        is_unknown = (not user) or (isinstance(score, (int, float)) and float(score) < UNKNOWN_REPORT_MAX_MATCH)
-        color = (255, 59, 59) if is_unknown else (0, 230, 118)
-        x1, y1, *_ = box(f, outline=color)
-        who = "UNKNOWN"
-        if isinstance(user, dict):
-            who = (user.get("display_name") or user.get("email") or "MATCH").strip()
-        if isinstance(score, (int, float)):
-            label = f"{who} {float(score)*100:.0f}%"
-        else:
-            label = who
-        draw.text((x1 + 4, max(0, y1 - 14)), label, fill=color, font=font)
+        fx1 = int(max(0, f.get("x1", 0)))
+        fy1 = int(max(0, f.get("y1", 0)))
+        fx2 = int(max(0, f.get("x2", 0)))
+        fy2 = int(max(0, f.get("y2", 0)))
 
+        m     = matches[i] if i < len(matches) else None
+        score = (m or {}).get("score") if isinstance(m, dict) else None
+        user  = (m or {}).get("user")  if isinstance(m, dict) else None
+
+        is_unknown = (
+            (not user)
+            or (isinstance(score, (int, float)) and float(score) < UNKNOWN_REPORT_MAX_MATCH)
+        )
+        color = _COLOR_UNKNOWN if is_unknown else _COLOR_KNOWN
+
+        # Subtle face fill tint
+        draw.rectangle([fx1, fy1, fx2, fy2], fill=color + (22,))
+        _draw_box(fx1, fy1, fx2, fy2, color)
+
+        if is_unknown:
+            who = "UNKNOWN"
+        else:
+            who = "KNOWN"
+            if isinstance(user, dict):
+                name = (user.get("display_name") or user.get("email") or "MATCH").strip()
+                who = (name[:22] + "…") if len(name) > 22 else name
+
+        label = f"{who}  {float(score):.0%}" if isinstance(score, (int, float)) else who
+        _draw_label(fx1, fy1, fx2, label, color)
+
+    # ------------------------------------------------------------------
+    # Legend watermark  (bottom-left corner)
+    # ------------------------------------------------------------------
+    legend_items = [
+        (_COLOR_UNKNOWN, "Unknown face"),
+        (_COLOR_KNOWN,   "Known face"),
+        (_COLOR_BODY,    "Body / person"),
+    ]
+    LH  = max(18, int(H * 0.022))
+    pad = 8
+    lx0 = 8
+    ly0 = H - (LH * len(legend_items)) - pad * 2 - 4
+
+    # Semi-transparent background panel
+    draw.rectangle(
+        [lx0 - 4, ly0 - 4, lx0 + 165, H - 4],
+        fill=(0, 0, 0, 160),
+    )
+    for j, (col, txt) in enumerate(legend_items):
+        ly_item = ly0 + j * LH + pad
+        draw.rectangle([lx0, ly_item, lx0 + 14, ly_item + 14], fill=col + (255,))
+        draw.text((lx0 + 20, ly_item - 1), txt, font=font, fill=(255, 255, 255, 255))
+
+    # ------------------------------------------------------------------
+    # Encode back to JPEG  (RGBA → RGB required by JPEG encoder)
+    # ------------------------------------------------------------------
     out = BytesIO()
-    im.save(out, format="JPEG", quality=88, optimize=True)
+    im.convert("RGB").save(out, format="JPEG", quality=90, optimize=True)
     return out.getvalue()
 
 
@@ -464,7 +596,7 @@ class CameraViewSet(viewsets.ModelViewSet):
             return Response(
                 {
                     "detail": "Add ?access=<your JWT> for <img> tags, "
-                    "or use Authorization: Bearer for API clients."
+                              "or use Authorization: Bearer for API clients."
                 },
                 status=status.HTTP_401_UNAUTHORIZED,
             )
@@ -570,7 +702,7 @@ class CameraViewSet(viewsets.ModelViewSet):
         content_type = r.headers.get("Content-Type", "multipart/x-mixed-replace")
 
         # Smaller chunks flush multipart MJPEG to the browser sooner than 64KiB
-        # buffering (less visible “pile-up” lag on phone IP cams).
+        # buffering (less visible "pile-up" lag on phone IP cams).
         _preview_chunk = int(os.environ.get("CAMERA_PREVIEW_CHUNK_BYTES", "4096"))
 
         def gen():
@@ -692,7 +824,7 @@ class UnknownIncidentViewSet(viewsets.ReadOnlyModelViewSet):
             bodies_count=len(bodies),
             analysis=payload,
         )
-        # Save the uploaded snapshot as evidence.
+        # Save the raw snapshot as evidence, then the annotated version.
         try:
             from django.core.files.base import ContentFile
 
@@ -729,7 +861,7 @@ class LandingPreviewAnalyzeView(APIView):
             return Response(
                 {
                     "detail": "ML dependencies not installed. Run: "
-                    "pip install -r requirements-ml.txt"
+                              "pip install -r requirements-ml.txt"
                 },
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )

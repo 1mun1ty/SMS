@@ -33,9 +33,13 @@ function newPairRow(): PairDraft {
   return { key: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`, courseId: "", sectionId: "" };
 }
 
+const SEMESTERS = [1, 2, 3] as const;
+type SemesterNum = (typeof SEMESTERS)[number];
+
 export default function AdminCoursesSectionsPage() {
   const qc = useQueryClient();
   const [teacherId, setTeacherId] = useState<number | "">("");
+  const [semester, setSemester] = useState<SemesterNum | "">("");
   const [pairRows, setPairRows] = useState<PairDraft[]>(() => [newPairRow()]);
 
   const { data: assignments = [], isLoading: rowsLoading } = useQuery({
@@ -53,25 +57,47 @@ export default function AdminCoursesSectionsPage() {
     queryFn: () => fetchAllPaginated<Teacher>("/teachers/"),
   });
 
-  const { data: courses = [], isLoading: coursesLoading } = useQuery({
+  // Fetch ALL courses once; filter client-side by semester
+  const { data: allCourses = [], isLoading: coursesLoading } = useQuery({
     queryKey: ["admin-teaching-assignments-courses"],
     queryFn: () => fetchAllPaginated<Course>("/students/courses/"),
   });
 
-  const { data: sections = [], isLoading: sectionsLoading } = useQuery({
+  // Fetch ALL sections once; filter client-side by semester
+  const { data: allSections = [], isLoading: sectionsLoading } = useQuery({
     queryKey: ["admin-teaching-assignments-sections"],
     queryFn: () => fetchAllPaginated<Section>("/scheduling/sections/"),
   });
 
-  const sortedSections = useMemo(
+  // Courses filtered to selected semester
+  const filteredCourses = useMemo(() => {
+    if (semester === "") return allCourses;
+    return allCourses.filter((c) => c.semester === semester);
+  }, [allCourses, semester]);
+
+  // Sections filtered to selected semester (Section.semester is the semester number of the cohort)
+  const filteredSections = useMemo(() => {
+    if (semester === "") return allSections;
+    return [...allSections]
+      .filter((s) => s.semester === semester)
+      .sort((a, b) => {
+        const ca = `${a.department}|${a.program}|${a.batch_year}|${a.label}`;
+        const cb = `${b.department}|${b.program}|${b.batch_year}|${b.label}`;
+        return ca.localeCompare(cb);
+      });
+  }, [allSections, semester]);
+
+  const sortedSectionsAll = useMemo(
     () =>
-      [...sections].sort((a, b) => {
+      [...allSections].sort((a, b) => {
         const ca = `${a.department}|${a.program}|${a.batch_year}|${a.label}`;
         const cb = `${b.department}|${b.program}|${b.batch_year}|${b.label}`;
         return ca.localeCompare(cb);
       }),
-    [sections],
+    [allSections],
   );
+
+  const displayedSections = semester !== "" ? filteredSections : sortedSectionsAll;
 
   const addPairRow = useCallback(() => {
     setPairRows((prev) => [...prev, newPairRow()]);
@@ -157,16 +183,15 @@ export default function AdminCoursesSectionsPage() {
             Courses &amp; sections
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-gray-500 dark:text-gray-400">
-            Pick a teacher, then add <strong className="font-medium text-gray-700 dark:text-gray-300">one or more</strong> course
-            and section rows — save once to assign them all. Teachers see only these
-            pairings when scheduling, and get one portal notification per save with new
-            rows. Catalog:{" "}
+            Pick a teacher and semester, then add course and section rows — save once to
+            assign them all. Teachers see only these pairings when scheduling.
+            Catalog:{" "}
             <span className="tabular-nums text-gray-700 dark:text-gray-300">
-              {courses.length}
+              {allCourses.length}
             </span>{" "}
             courses ·{" "}
             <span className="tabular-nums text-gray-700 dark:text-gray-300">
-              {sections.length}
+              {allSections.length}
             </span>{" "}
             sections in the system.
           </p>
@@ -177,6 +202,8 @@ export default function AdminCoursesSectionsPage() {
         <h2 className="text-sm font-semibold text-gray-900 dark:text-white">
           New assignments (bulk)
         </h2>
+
+        {/* Teacher */}
         <div>
           <label className="label" htmlFor="ta-teacher">
             Teacher
@@ -202,6 +229,46 @@ export default function AdminCoursesSectionsPage() {
           </select>
         </div>
 
+        {/* Semester picker */}
+        <div>
+          <label className="label" htmlFor="ta-semester">
+            Semester
+          </label>
+          <select
+            id="ta-semester"
+            className="input max-w-xs"
+            disabled={busy || teacherId === ""}
+            value={semester === "" ? "" : semester}
+            onChange={(e) => {
+              const val = e.target.value ? (Number(e.target.value) as SemesterNum) : "";
+              setSemester(val);
+              // Reset pair rows when semester changes
+              setPairRows([newPairRow()]);
+            }}
+          >
+            <option value="">Select semester</option>
+            {SEMESTERS.map((s) => (
+              <option key={s} value={s}>
+                Semester {s}
+              </option>
+            ))}
+          </select>
+          {semester !== "" && (
+            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              Showing{" "}
+              <span className="font-medium text-gray-700 dark:text-gray-300">
+                {filteredCourses.length}
+              </span>{" "}
+              courses and{" "}
+              <span className="font-medium text-gray-700 dark:text-gray-300">
+                {filteredSections.length}
+              </span>{" "}
+              sections for Semester {semester}.
+            </p>
+          )}
+        </div>
+
+        {/* Course + section pair rows */}
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
@@ -210,7 +277,7 @@ export default function AdminCoursesSectionsPage() {
             <button
               type="button"
               className="btn-secondary inline-flex items-center gap-1.5 text-xs"
-              disabled={busy || teacherId === ""}
+              disabled={busy || teacherId === "" || semester === ""}
               onClick={addPairRow}
             >
               <Plus className="h-3.5 w-3.5" />
@@ -218,82 +285,89 @@ export default function AdminCoursesSectionsPage() {
             </button>
           </div>
 
-          {pairRows.map((row, idx) => (
-            <div
-              key={row.key}
-              className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-3 sm:flex-row sm:items-end dark:border-gray-800 dark:bg-gray-950"
-            >
-              <div className="grid flex-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="label" htmlFor={`ta-course-${row.key}`}>
-                    Course {idx + 1}
-                  </label>
-                  <select
-                    id={`ta-course-${row.key}`}
-                    className="input"
-                    disabled={busy || teacherId === ""}
-                    value={row.courseId === "" ? "" : row.courseId}
-                    onChange={(e) =>
-                      updatePair(row.key, {
-                        courseId: e.target.value ? Number(e.target.value) : "",
-                      })
-                    }
-                  >
-                    <option value="">
-                      {coursesLoading ? "Loading…" : "Select course"}
-                    </option>
-                    {courses.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.code} — {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="label" htmlFor={`ta-section-${row.key}`}>
-                    Section {idx + 1}
-                  </label>
-                  <select
-                    id={`ta-section-${row.key}`}
-                    className="input"
-                    disabled={busy || teacherId === ""}
-                    value={row.sectionId === "" ? "" : row.sectionId}
-                    onChange={(e) =>
-                      updatePair(row.key, {
-                        sectionId: e.target.value ? Number(e.target.value) : "",
-                      })
-                    }
-                  >
-                    <option value="">
-                      {sectionsLoading ? "Loading…" : "Select section"}
-                    </option>
-                    {sortedSections.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        Sec {s.label} · {s.department} / {s.program} · {s.batch_year}{" "}
-                        {s.season} S{s.semester}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-              <button
-                type="button"
-                className="inline-flex items-center justify-center gap-1 rounded-md border border-gray-200 px-2 py-2 text-xs text-gray-600 hover:bg-gray-50 disabled:opacity-40 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-900"
-                disabled={busy || pairRows.length <= 1}
-                title={pairRows.length <= 1 ? "Keep at least one row" : "Remove this row"}
-                onClick={() => removePairRow(row.key)}
+          {semester === "" && teacherId !== "" && (
+            <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-400">
+              Select a semester above to filter the course and section dropdowns.
+            </p>
+          )}
+
+          {(semester !== "" || teacherId === "") &&
+            pairRows.map((row, idx) => (
+              <div
+                key={row.key}
+                className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-3 sm:flex-row sm:items-end dark:border-gray-800 dark:bg-gray-950"
               >
-                <X className="h-4 w-4" />
-                <span className="sm:hidden">Remove row</span>
-              </button>
-            </div>
-          ))}
+                <div className="grid flex-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="label" htmlFor={`ta-course-${row.key}`}>
+                      Course {idx + 1}
+                    </label>
+                    <select
+                      id={`ta-course-${row.key}`}
+                      className="input"
+                      disabled={busy || teacherId === "" || semester === ""}
+                      value={row.courseId === "" ? "" : row.courseId}
+                      onChange={(e) =>
+                        updatePair(row.key, {
+                          courseId: e.target.value ? Number(e.target.value) : "",
+                        })
+                      }
+                    >
+                      <option value="">
+                        {coursesLoading ? "Loading…" : "Select course"}
+                      </option>
+                      {filteredCourses.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.code} — {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="label" htmlFor={`ta-section-${row.key}`}>
+                      Section {idx + 1}
+                    </label>
+                    <select
+                      id={`ta-section-${row.key}`}
+                      className="input"
+                      disabled={busy || teacherId === "" || semester === ""}
+                      value={row.sectionId === "" ? "" : row.sectionId}
+                      onChange={(e) =>
+                        updatePair(row.key, {
+                          sectionId: e.target.value ? Number(e.target.value) : "",
+                        })
+                      }
+                    >
+                      <option value="">
+                        {sectionsLoading ? "Loading…" : "Select section"}
+                      </option>
+                      {displayedSections.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          Sec {s.label} · {s.department} / {s.program} · {s.batch_year}{" "}
+                          {s.season} S{s.semester}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="inline-flex items-center justify-center gap-1 rounded-md border border-gray-200 px-2 py-2 text-xs text-gray-600 hover:bg-gray-50 disabled:opacity-40 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-900"
+                  disabled={busy || pairRows.length <= 1}
+                  title={pairRows.length <= 1 ? "Keep at least one row" : "Remove this row"}
+                  onClick={() => removePairRow(row.key)}
+                >
+                  <X className="h-4 w-4" />
+                  <span className="sm:hidden">Remove row</span>
+                </button>
+              </div>
+            ))}
         </div>
 
         <button
           type="button"
           className="btn-primary"
-          disabled={busy || bulkMut.isPending || teacherId === ""}
+          disabled={busy || bulkMut.isPending || teacherId === "" || semester === ""}
           onClick={() => bulkMut.mutate()}
         >
           {bulkMut.isPending ? "Saving…" : "Save all assignments"}

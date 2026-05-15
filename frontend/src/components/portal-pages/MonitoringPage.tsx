@@ -493,12 +493,12 @@ export default function MonitoringPage() {
           <div className="flex flex-wrap items-center gap-2">
             {adminMonitoringChrome ? (
               <>
-                <Link
-                  href={incidentsHref}
-                  className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-200 dark:hover:bg-gray-900"
-                >
-                  Unknown reports
-                </Link>
+                {/*<Link*/}
+                {/*  href={incidentsHref}*/}
+                {/*  className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-200 dark:hover:bg-gray-900"*/}
+                {/*>*/}
+                {/*  Unknown reports*/}
+                {/*</Link>*/}
                 <button
                   type="button"
                   onClick={() => setShowOverlay((s) => !s)}
